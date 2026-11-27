@@ -28,15 +28,15 @@ def make_sumo_env(algo_name: str, seed: int, is_eval: bool = False, use_gui: boo
     - is_eval=False: Training environment (100,000 steps of trial-and-error learning).
     - is_eval=True : Testing environment (5 unseen episodes with deterministic policy).
     """
+   
     net_file = "nets/2way-single-intersection/single-intersection.net.xml"
     route_file = "nets/2way-single-intersection/single-intersection-gen.rou.xml"
-    net_file = os.path.join(nets_dir, "single-intersection.net.xml")
-    route_file = os.path.join(nets_dir, "single-intersection-gen.rou.xml")
 
+   
     if not os.path.exists(route_file):
-        route_file = glob.glob(os.path.join(nets_dir, "*.rou.xml"))[0]
+        route_file = glob.glob("nets/2way-single-intersection/*.rou.xml")[0]
 
-    # Use offset seed (+10000) for evaluation so all 4 models are tested on the
+    # Use offset seed (+10000) for evaluation so all models are tested on the
     # EXACT same 5 unseen traffic scenarios without overfitting to training seeds.
     env_seed = seed + 10000 if is_eval else seed
     mode_tag = "eval" if is_eval else "train"
@@ -63,17 +63,15 @@ def make_sumo_env(algo_name: str, seed: int, is_eval: bool = False, use_gui: boo
 
 def evaluate_policy_metrics(predict_fn, algo_name: str, seed: int):
     """
-    Standardized 5-episode final exam used by ALL 4 algorithms.
+    Standardized 5-episode final exam used by ALL algorithms.
     Returns average waiting time, average queue length, and cumulative episode reward.
     """
-    # Create the evaluation environment (testing environment)
     eval_env = make_sumo_env(algo_name=algo_name, seed=seed, is_eval=True, use_gui=False)
 
     ep_rewards = []
     ep_mean_waiting_times = []
     ep_mean_queues = []
 
-    # Run the test for exactly 5 episodes (as defined in N_EVAL_EPISODES)
     for ep in range(N_EVAL_EPISODES):
         # Increment seed deterministically across the 5 test episodes
         obs, info = eval_env.reset(seed=seed + 10000 + ep)
@@ -85,7 +83,7 @@ def evaluate_policy_metrics(predict_fn, algo_name: str, seed: int):
         step_queues = []
 
         while not terminated and not truncated:
-            action = predict_fn(obs) # The AI or Fixed-Time logic picks the next traffic light phase
+            action = predict_fn(obs)
             obs, reward, terminated, truncated, info = eval_env.step(action)
 
             total_reward += reward
