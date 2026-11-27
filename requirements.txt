@@ -1,0 +1,6 @@
+gymnasium==0.29.1
+sumo-rl
+stable-baselines3
+pandas
+numpy
+torch
