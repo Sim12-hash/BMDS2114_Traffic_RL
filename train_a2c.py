@@ -2,7 +2,14 @@ import pandas as pd
 from stable_baselines3 import A2C
 from shared_env import SEEDS, TOTAL_TIMESTEPS, GAMMA, set_global_seed, make_sumo_env, evaluate_policy_metrics
 
-ALGO_NAME = "A2C"
+QUICK_TEST = False
+
+if QUICK_TEST:
+    SEEDS = [42]
+    TOTAL_TIMESTEPS = 20_000
+    ALGO_NAME = "A2C_quick_test8"
+else:
+    ALGO_NAME = "A2C"
 
 
 def train_and_evaluate():
@@ -20,9 +27,9 @@ def train_and_evaluate():
             learning_rate=7e-4,
             n_steps=5,
             gamma=GAMMA,                # Locked to 0.99
-            ent_coef=0.01,              # Encourages healthy action exploration
+            ent_coef=0.001,              # Encourages healthy action exploration
             seed=seed,                  # Explicitly pass seed to SB3
-            verbose=0
+            verbose=1
         )
 
         model.learn(total_timesteps=TOTAL_TIMESTEPS)
@@ -35,11 +42,11 @@ def train_and_evaluate():
             return int(action)
 
         metrics = evaluate_policy_metrics(a2c_predict, algo_name=ALGO_NAME, seed=seed)
-        all_seed_results.append(metrics)
         print(f"Seed {seed} Eval -> Wait Time: {metrics['mean_waiting_time']:.2f}s | Queue: {metrics['mean_queue_length']:.2f}")
-
+        all_seed_results.append(metrics)
     df = pd.DataFrame(all_seed_results)
     df.to_csv(f"results/summary_{ALGO_NAME}.csv", index=False)
+        
     print(f"\n=== {ALGO_NAME} FINAL (3-Seed Mean ± Std) ===")
     print(f"Waiting Time: {df['mean_waiting_time'].mean():.2f} ± {df['mean_waiting_time'].std():.2f} s")
     print(f"Queue Length: {df['mean_queue_length'].mean():.2f} ± {df['mean_queue_length'].std():.2f} vehicles")
