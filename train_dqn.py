@@ -1,3 +1,18 @@
+"""
+train_dqn.py - Deep Q-Network (DQN) agent for single-intersection traffic light control.
+
+What this script does:
+1. Trains one DQN agent per team seed on the shared SUMO environment.
+2. Saves each trained model to results/.
+3. Evaluates each model with the shared team evaluation function
+   (same traffic scenarios, metrics and procedure as every other algorithm).
+4. Saves a summary CSV with the results of every seed.
+
+Fair comparison: seeds, training budget (TOTAL_TIMESTEPS), discount factor (GAMMA),
+environment and evaluation all come from shared_env.py, so only the DQN-specific
+settings below differ from the other algorithms.
+"""
+
 import pandas as pd
 from stable_baselines3 import DQN
 from shared_env import SEEDS, TOTAL_TIMESTEPS, GAMMA, set_global_seed, make_sumo_env, evaluate_policy_metrics
