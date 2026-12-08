@@ -17,6 +17,23 @@ TOTAL_TIMESTEPS = 102_400       # 50 full PPO rollouts of 2048 steps
 N_EVAL_EPISODES = 5
 GAMMA = 0.99
 
+# Stable, human-readable result folder names used by every experiment script.
+RESULT_DIRS = {
+    "Fixed_Time_Baseline": "Fixed_Time",
+    "Tabular_QLearning": "Q_Learning",
+    "DQN": "DQN",
+    "A2C": "A2C",
+    "PPO": "PPO",
+}
+
+
+def get_results_dir(algo_name: str) -> str:
+    """Return the standardized output directory for an algorithm."""
+    folder_name = RESULT_DIRS.get(algo_name, algo_name)
+    path = os.path.join("results", folder_name)
+    os.makedirs(path, exist_ok=True)
+    return path
+
 
 class EpisodeSeedWrapper(gym.Wrapper):
     """Give each environment reset a new, reproducible SUMO random seed."""
@@ -59,8 +76,10 @@ def make_sumo_env(algo_name: str, seed: int, is_eval: bool = False, use_gui: boo
     # Keep all evaluation seeds separate from the training seed range.
     env_seed = int(seed + 10000 if is_eval else seed)
     mode_tag = "eval" if is_eval else "train"
-    csv_path = os.path.join("results", f"{mode_tag}_{algo_name}_seed_{seed}")
-    os.makedirs("results", exist_ok=True)
+    algorithm_results_dir = get_results_dir(algo_name)
+    raw_results_dir = os.path.join(algorithm_results_dir, "raw_sumo")
+    os.makedirs(raw_results_dir, exist_ok=True)
+    csv_path = os.path.join(raw_results_dir, f"{mode_tag}_seed_{seed}")
 
     env = gym.make(
         "sumo-rl-v0",
@@ -87,12 +106,12 @@ def make_sumo_env(algo_name: str, seed: int, is_eval: bool = False, use_gui: boo
 
 def evaluate_policy_metrics(predict_fn, algo_name: str, seed: int):
     """
-    Evaluate one trained policy over five independent, reproducible episodes.
+    Evaluate one policy over five reproducible episodes.
 
-    Waiting time is the time-average of SUMO's system mean waiting-time
-    snapshot. Queue length is the time-average halted-vehicle count on
-    controlled incoming lanes, divided by the number of those lanes.
-    Throughput is the number of vehicles that arrived during each episode.
+    Throughput is accumulated after every actual SUMO simulation step.
+    This is required because one Gymnasium step may advance multiple SUMO
+    simulation steps, and SUMO-RL 1.4.5 does not expose system_total_arrived
+    in its info dictionary.
     """
     eval_env = make_sumo_env(
         algo_name=algo_name,
@@ -101,7 +120,6 @@ def evaluate_policy_metrics(predict_fn, algo_name: str, seed: int):
         use_gui=False
     )
 
-    # Derive the controlled incoming-lane count from the loaded network.
     base_env = eval_env.unwrapped
     num_incoming_lanes = sum(
         len(signal.lanes)
@@ -128,22 +146,39 @@ def evaluate_policy_metrics(predict_fn, algo_name: str, seed: int):
             total_reward = 0.0
             step_wait_times = []
             step_queues = []
+            arrived_counter = [0]
 
-            while not terminated and not truncated:
-                action = predict_fn(obs)
-                obs, reward, terminated, truncated, info = eval_env.step(action)
+            # Count arrivals after each SUMO simulationStep(), not merely
+            # once per Gymnasium step (which may contain several SUMO steps).
+            original_sumo_step = base_env._sumo_step
 
-                total_reward += float(reward)
-                step_wait_times.append(
-                    float(info["system_mean_waiting_time"])
+            def tracked_sumo_step():
+                original_sumo_step()
+                arrived_counter[0] += int(
+                    base_env.sumo.simulation.getArrivedNumber()
                 )
-                step_queues.append(
-                    float(info["agents_total_stopped"]) / num_incoming_lanes
-                )
+
+            base_env._sumo_step = tracked_sumo_step
+
+            try:
+                while not terminated and not truncated:
+                    action = predict_fn(obs)
+                    obs, reward, terminated, truncated, info = eval_env.step(action)
+
+                    total_reward += float(reward)
+                    step_wait_times.append(
+                        float(info["system_mean_waiting_time"])
+                    )
+                    step_queues.append(
+                        float(info["agents_total_stopped"]) / num_incoming_lanes
+                    )
+            finally:
+                # Restore the original instance method before the next episode.
+                base_env._sumo_step = original_sumo_step
 
             episode_wait = float(np.mean(step_wait_times))
             episode_queue = float(np.mean(step_queues))
-            episode_throughput = float(info["system_total_arrived"])
+            episode_throughput = float(arrived_counter[0])
 
             episode_rewards.append(total_reward)
             episode_waiting_times.append(episode_wait)
@@ -162,8 +197,8 @@ def evaluate_policy_metrics(predict_fn, algo_name: str, seed: int):
         eval_env.close()
 
     episode_details_path = os.path.join(
-        "results",
-        f"episodes_{algo_name}_training_seed_{seed}.csv"
+        get_results_dir(algo_name),
+        f"episodes_seed_{seed}.csv"
     )
     pd.DataFrame(episode_records).to_csv(
         episode_details_path,
@@ -184,13 +219,27 @@ def evaluate_policy_metrics(predict_fn, algo_name: str, seed: int):
         "mean_throughput": float(np.mean(episode_throughputs)),
     }
 
-
 def print_final_summary(results_df, algo_name: str):
     """Print metrics with the correct interpretation for one or many seeds."""
 
     print(f"\n=== {algo_name} FINAL RESULTS ===")
 
-    if len(results_df) == 1:
+    if algo_name == "Fixed_Time_Baseline":
+        print(f"Evaluation configurations: {len(results_df)}")
+        print(f"Evaluation episodes per configuration: {N_EVAL_EPISODES}")
+        if len(results_df) == 1:
+            row = results_df.iloc[0]
+            print(
+                "The ± values below are standard deviations across "
+                f"{N_EVAL_EPISODES} evaluation episodes."
+            )
+            waiting_std = row["eval_std_waiting_time"]
+            queue_std = row["eval_std_queue_length"]
+        else:
+            print("The ± values below are standard deviations across evaluation-configuration means.")
+            waiting_std = results_df["mean_waiting_time"].std()
+            queue_std = results_df["mean_queue_length"].std()
+    elif len(results_df) == 1:
         row = results_df.iloc[0]
         print("Training seeds: 1")
         print(
