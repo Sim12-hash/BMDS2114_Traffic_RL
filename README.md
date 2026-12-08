@@ -47,18 +47,18 @@ The project was developed against Python 3.12 and the package versions in `requi
    ```powershell
    py -3.12 -m venv .venv
    .\.venv\Scripts\Activate.ps1
-   py -3.12 -m pip install --upgrade pip
-   py -3.12 -m pip install -r requirements.txt
+   python -m pip install --upgrade pip
+   python -m pip install -r requirements.txt
    ```
 
 3. Run one experiment at a time from the repository root:
 
    ```powershell
-   py -3.12 run_fixed_time.py
-   py -3.12 train_qlearning.py
-   py -3.12 train_dqn.py
-   py -3.12 train_a2c.py
-   py -3.12 train_ppo.py
+   python run_fixed_time.py
+   python train_qlearning.py
+   python train_dqn.py
+   python train_a2c.py
+   python train_ppo.py
    ```
 
 Do not run multiple SUMO experiments simultaneously on the same machine unless the team has deliberately configured separate resources and output locations.
