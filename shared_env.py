@@ -12,7 +12,7 @@ import sumo_rl
 # incrementing SUMO seed so training episodes do not repeat one traffic stream.
 # ==============================================================================
 SEEDS = [42]
-TOTAL_TIMESTEPS = 100_080       # 139 full PPO rollouts of 720 steps
+TOTAL_TIMESTEPS = 102_400       # 50 full PPO rollouts of 2048 steps
 N_EVAL_EPISODES = 5
 GAMMA = 0.99
 
