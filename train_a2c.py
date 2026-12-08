@@ -1,6 +1,9 @@
 import pandas as pd
 from stable_baselines3 import A2C
-from shared_env import SEEDS, TOTAL_TIMESTEPS, GAMMA, set_global_seed, make_sumo_env, evaluate_policy_metrics
+from shared_env import (
+    SEEDS, TOTAL_TIMESTEPS, GAMMA, set_global_seed,
+    make_sumo_env, evaluate_policy_metrics, print_final_summary
+)
 
 QUICK_TEST = False
 
@@ -47,9 +50,7 @@ def train_and_evaluate():
     df = pd.DataFrame(all_seed_results)
     df.to_csv(f"results/summary_{ALGO_NAME}.csv", index=False)
         
-    print(f"\n=== {ALGO_NAME} FINAL (3-Seed Mean ± Std) ===")
-    print(f"Waiting Time: {df['mean_waiting_time'].mean():.2f} ± {df['mean_waiting_time'].std():.2f} s")
-    print(f"Queue Length: {df['mean_queue_length'].mean():.2f} ± {df['mean_queue_length'].std():.2f} vehicles")
+    print_final_summary(df, ALGO_NAME)
 
 
 if __name__ == "__main__":
