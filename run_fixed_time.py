@@ -1,7 +1,7 @@
 import os
 import pandas as pd
 # Import the shared evaluation base that everyone in the group uses
-from shared_env import SEEDS, evaluate_policy_metrics, print_final_summary
+from shared_env import SEEDS, evaluate_policy_metrics, print_final_summary, get_results_dir
 
 ALGO_NAME = "Fixed_Time_Baseline"
 
@@ -27,14 +27,14 @@ def run_baseline():
         # Evaluate using the shared standardized evaluation procedure
         metrics = evaluate_policy_metrics(fixed_time_logic, algo_name=ALGO_NAME, seed=seed)
         all_seed_results.append(metrics)
-        print(f"Seed {seed} Eval -> Wait Time: {metrics['mean_waiting_time']:.2f}s | Queue: {metrics['mean_queue_length']:.2f}")
+        print(f"Evaluation config {seed} -> Wait Time: {metrics['mean_waiting_time']:.2f}s | Queue: {metrics['mean_queue_length']:.2f}")
 
     # Ensure the results directory exists
-    os.makedirs("results", exist_ok=True)
+    results_dir = get_results_dir(ALGO_NAME)
     
-    # Save the consolidated scores into a CSV report card
+    # Save the consolidated scores into the standardized algorithm folder.
     df = pd.DataFrame(all_seed_results)
-    df.to_csv(f"results/summary_{ALGO_NAME}.csv", index=False)
+    df.to_csv(os.path.join(results_dir, "summary.csv"), index=False)
     
     # Print the final evaluation summary
     print_final_summary(df, ALGO_NAME)
