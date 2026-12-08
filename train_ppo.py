@@ -16,17 +16,13 @@ def train_and_evaluate():
         set_global_seed(seed)
         train_env = make_sumo_env(algo_name=ALGO_NAME, seed=seed, is_eval=False)
 
-        # Build Proximal Policy Optimization (PPO) model
+        # Part A baseline: use the unmodified Stable-Baselines3 2.9.2
+        # PPO defaults, including n_steps=2048. Only seed is supplied
+        # for reproducibility.
         model = PPO(
             policy="MlpPolicy",
             env=train_env,
-            learning_rate=3e-4,
-            n_steps=720,                # Collects 1 full 1-hour episode per policy update
-            batch_size=64,
-            n_epochs=10,
-            gamma=GAMMA,                # Locked to 0.99
-            clip_range=0.2,
-            seed=seed,                  # Explicitly pass seed to SB3
+            seed=seed,
             verbose=0
         )
 
