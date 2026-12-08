@@ -3,6 +3,7 @@ import glob
 import random
 import numpy as np
 import torch
+import pandas as pd
 import gymnasium as gym
 import sumo_rl
 
@@ -114,6 +115,7 @@ def evaluate_policy_metrics(predict_fn, algo_name: str, seed: int):
     episode_waiting_times = []
     episode_queue_lengths = []
     episode_throughputs = []
+    episode_records = []
 
     try:
         for episode_index in range(N_EVAL_EPISODES):
@@ -139,14 +141,34 @@ def evaluate_policy_metrics(predict_fn, algo_name: str, seed: int):
                     float(info["agents_total_stopped"]) / num_incoming_lanes
                 )
 
+            episode_wait = float(np.mean(step_wait_times))
+            episode_queue = float(np.mean(step_queues))
+            episode_throughput = float(info["system_total_arrived"])
+
             episode_rewards.append(total_reward)
-            episode_waiting_times.append(float(np.mean(step_wait_times)))
-            episode_queue_lengths.append(float(np.mean(step_queues)))
-            episode_throughputs.append(
-                float(info["system_total_arrived"])
-            )
+            episode_waiting_times.append(episode_wait)
+            episode_queue_lengths.append(episode_queue)
+            episode_throughputs.append(episode_throughput)
+
+            episode_records.append({
+                "episode": episode_index + 1,
+                "sumo_seed": int(seed + 10000 + episode_index),
+                "episode_reward": total_reward,
+                "time_averaged_system_mean_waiting_time": episode_wait,
+                "average_halted_vehicles_per_incoming_lane": episode_queue,
+                "arrived_vehicles": episode_throughput,
+            })
     finally:
         eval_env.close()
+
+    episode_details_path = os.path.join(
+        "results",
+        f"episodes_{algo_name}_training_seed_{seed}.csv"
+    )
+    pd.DataFrame(episode_records).to_csv(
+        episode_details_path,
+        index=False
+    )
 
     return {
         "seed": int(seed),
