@@ -12,6 +12,7 @@ from shared_env import (
     make_sumo_env,
     evaluate_policy_metrics,
     print_final_summary,
+    get_results_dir,
 )
 
 ALGO_NAME = "Tabular_QLearning"
@@ -40,6 +41,7 @@ def train_and_evaluate():
             f"({TOTAL_TIMESTEPS} steps) ---"
         )
         set_global_seed(seed)
+        results_dir = get_results_dir(ALGO_NAME)
         train_env = make_sumo_env(
             algo_name=ALGO_NAME,
             seed=seed,
@@ -47,6 +49,10 @@ def train_and_evaluate():
         )
 
         q_table = defaultdict(lambda: np.zeros(4, dtype=np.float32))
+        training_records = []
+        episode_index = 1
+        episode_reward = 0.0
+        episode_length = 0
         alpha = 0.1
         epsilon_start = 1.0
         epsilon_end = 0.05
@@ -70,6 +76,8 @@ def train_and_evaluate():
                 action = int(np.argmax(q_table[state]))
 
             next_obs, reward, terminated, truncated, _ = train_env.step(action)
+            episode_reward += float(reward)
+            episode_length += 1
             next_state = discretize_state(next_obs)
 
             # Truncation is an artificial time limit, so bootstrap from
@@ -81,6 +89,17 @@ def train_and_evaluate():
             )
 
             if terminated or truncated:
+                training_records.append({
+                    "episode": episode_index,
+                    "end_training_step": step + 1,
+                    "episode_reward": episode_reward,
+                    "episode_length": episode_length,
+                    "epsilon": epsilon,
+                    "episode_completed": True,
+                })
+                episode_index += 1
+                episode_reward = 0.0
+                episode_length = 0
                 obs, _ = train_env.reset()
                 state = discretize_state(obs)
             else:
@@ -88,12 +107,38 @@ def train_and_evaluate():
 
         train_env.close()
 
-        # Persist the trained tabular policy for later demonstration/inference.
-        os.makedirs("results", exist_ok=True)
-        qtable_path = f"results/qtable_{ALGO_NAME}_seed_{seed}.pkl"
+        # Save the training progress and learned tabular policy.
+        if episode_length > 0:
+            training_records.append({
+                "episode": episode_index,
+                "end_training_step": TOTAL_TIMESTEPS,
+                "episode_reward": episode_reward,
+                "episode_length": episode_length,
+                "epsilon": epsilon,
+                "episode_completed": False,
+            })
+        pd.DataFrame(training_records).to_csv(
+            os.path.join(results_dir, f"training_log_seed_{seed}.csv"),
+            index=False
+        )
+
+        qtable_path = os.path.join(results_dir, f"q_table_seed_{seed}.pkl")
         with open(qtable_path, "wb") as qtable_file:
             pickle.dump(dict(q_table), qtable_file)
+        qtable_csv_path = os.path.join(results_dir, f"q_table_seed_{seed}.csv")
+        qtable_rows = [
+            {
+                "state": repr(state_key),
+                **{
+                    f"q_action_{action_index}": float(action_value)
+                    for action_index, action_value in enumerate(action_values)
+                },
+            }
+            for state_key, action_values in q_table.items()
+        ]
+        pd.DataFrame(qtable_rows).to_csv(qtable_csv_path, index=False)
         print(f"Saved Q-table: {qtable_path}")
+        print(f"Saved readable Q-table: {qtable_csv_path}")
 
         def greedy_predict(raw_obs):
             current_state = discretize_state(raw_obs)
@@ -114,7 +159,7 @@ def train_and_evaluate():
 
     results_df = pd.DataFrame(all_seed_results)
     results_df.to_csv(
-        f"results/summary_{ALGO_NAME}.csv",
+        os.path.join(get_results_dir(ALGO_NAME), "summary.csv"),
         index=False
     )
     print_final_summary(results_df, ALGO_NAME)
