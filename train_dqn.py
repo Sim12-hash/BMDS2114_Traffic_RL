@@ -8,15 +8,15 @@ What this script does:
    (same traffic scenarios, metrics and procedure as every other algorithm).
 4. Saves a summary CSV with the results of every seed.
 
-Fair comparison: seeds, training budget (TOTAL_TIMESTEPS), discount factor (GAMMA),
-environment and evaluation all come from shared_env.py, so only the DQN-specific
-settings below differ from the other algorithms.
+Part A uses the unmodified Stable-Baselines3 2.9.2 DQN constructor defaults.
+The only constructor settings supplied explicitly are the common policy, environment,
+reproducibility seed, and logging verbosity.
 """
 
 import pandas as pd
 from stable_baselines3 import DQN
 from shared_env import (
-    SEEDS, TOTAL_TIMESTEPS, GAMMA, set_global_seed,
+    SEEDS, TOTAL_TIMESTEPS, set_global_seed,
     make_sumo_env, evaluate_policy_metrics, print_final_summary
 )
 
