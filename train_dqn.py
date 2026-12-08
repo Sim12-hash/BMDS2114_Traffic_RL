@@ -3,7 +3,7 @@ train_dqn.py - Deep Q-Network (DQN) agent for single-intersection traffic light 
 
 What this script does:
 1. Trains one DQN agent per team seed on the shared SUMO environment.
-2. Saves each trained model to results/.
+2. Saves each trained model in results/DQN/.
 3. Evaluates each model with the shared team evaluation function
    (same traffic scenarios, metrics and procedure as every other algorithm).
 4. Saves a summary CSV with the results of every seed.
