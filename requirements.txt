@@ -1,6 +1,6 @@
 gymnasium==0.29.1
 sumo-rl
-stable-baselines3
+stable-baselines3==2.9.2
 pandas
 numpy
 torch
