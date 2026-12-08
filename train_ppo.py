@@ -1,7 +1,7 @@
 import pandas as pd
 from stable_baselines3 import PPO
 from shared_env import (
-    SEEDS, TOTAL_TIMESTEPS, GAMMA, set_global_seed,
+    SEEDS, TOTAL_TIMESTEPS, set_global_seed,
     make_sumo_env, evaluate_policy_metrics, print_final_summary
 )
 
