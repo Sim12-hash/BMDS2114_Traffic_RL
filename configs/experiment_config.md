@@ -1,0 +1,89 @@
+# Shared Experiment Configuration
+
+This file records the current Part A baseline configuration. If a run uses different settings, record the differences in that algorithm's own `experiment_config.md`; do not silently change the shared configuration.
+
+## Reproducibility settings
+
+| Item | Current setting |
+|---|---|
+| Python | 3.12 |
+| SUMO-RL | 1.4.5 |
+| Gymnasium | 0.29.1 |
+| Stable-Baselines3 | 2.9.2 |
+| Training seed(s) | `SEEDS = [42]` |
+| Training budget | `TOTAL_TIMESTEPS = 102400` environment steps per RL algorithm |
+| Evaluation episodes | `N_EVAL_EPISODES = 5` |
+| Evaluation SUMO seeds for training seed 42 | 10042–10046 |
+| Discount factor | `GAMMA = 0.99` |
+| Simulation duration | 3600 seconds per episode |
+| `delta_time` | 5 seconds |
+| Yellow time | 3 seconds |
+| Minimum green | 5 seconds |
+| Reward function | `diff-waiting-time` |
+| System/per-agent info | Enabled |
+
+## Algorithm-specific settings
+
+### Fixed-Time Baseline
+
+- No model training is performed.
+- The controller cycles through phases using a fixed action schedule.
+- Seed 42 identifies the evaluation configuration; it is not a training seed.
+- Results are evaluated over the same five SUMO evaluation seeds as the learning algorithms.
+
+### Tabular Q-Learning
+
+- Custom tabular implementation; it does not use Stable-Baselines3.
+- Learning rate: `alpha = 0.1`.
+- Discount factor: `GAMMA = 0.99`.
+- Epsilon-greedy exploration decreases linearly from 1.00 to 0.05 over the first half of the training budget, then remains at 0.05.
+- State representation: active phase, minimum-green flag and eight discretized lane-queue features.
+- The current training budget is 102,400 environment steps.
+
+### DQN, A2C and PPO
+
+- Stable-Baselines3 version 2.9.2.
+- Use `MlpPolicy`.
+- Only policy, environment, seed and verbosity are explicitly passed to the algorithm constructors.
+- Other constructor parameters retain the library defaults.
+- PPO retains the default `n_steps = 2048`.
+
+## Evaluation protocol
+
+For each configured seed, the evaluator runs five episodes with SUMO seeds:
+
+```text
+training/evaluation base seed 42
+episode 1 -> SUMO seed 10042
+episode 2 -> SUMO seed 10043
+episode 3 -> SUMO seed 10044
+episode 4 -> SUMO seed 10045
+episode 5 -> SUMO seed 10046
+```
+
+All algorithms must use the same evaluation seeds, simulation network, route file, simulation duration, traffic-signal timing constraints and metric definitions.
+
+The evaluation reports:
+
+- Episode reward
+- Time-averaged system mean waiting time
+- Average halted vehicles per controlled incoming lane
+- Arrived vehicles per episode (throughput)
+
+Throughput is accumulated from SUMO's arrived-vehicle count after each actual simulation step. Do not substitute a missing metric with zero.
+
+## Interpretation limitation
+
+The team currently uses one training seed (42) to reduce runtime. The five evaluation episodes estimate variability across the five evaluation traffic scenarios for that trained policy. They do not estimate variability across independent training runs. In the report, label the reported standard deviations accurately and disclose the single-training-seed limitation.
+
+## Run-specific record
+
+Each algorithm folder should contain an `experiment_config.md` copied from the template in `docs/RESULTS_CHECKLIST.md` and completed with:
+
+- Algorithm and training seed (or evaluation configuration seed for Fixed-Time)
+- Exact source commit SHA
+- Python, SUMO, SUMO-RL, Gymnasium and Stable-Baselines3 versions as applicable
+- Actual training timesteps
+- Actual evaluation SUMO seeds
+- Any deviations from this shared configuration
+- Date/time and machine information if required by the assignment
