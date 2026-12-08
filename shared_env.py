@@ -7,38 +7,56 @@ import gymnasium as gym
 import sumo_rl
 
 # ==============================================================================
-# TEAM CONSENSUS: FIXED EXPERIMENTAL CONSTANTS (ALIGNED WITH REPORT SECTION 3 & 4)
+# TEAM EXPERIMENTAL CONSTANTS
+# A single training seed reduces runtime. Each reset receives a reproducible,
+# incrementing SUMO seed so training episodes do not repeat one traffic stream.
 # ==============================================================================
-SEEDS = [42, 100, 2026]          # 3 fixed random seeds for fair multi-seed evaluation
-TOTAL_TIMESTEPS = 100_000        # Exact training budget per agent (~139 episodes)
-N_EVAL_EPISODES = 5              # Number of 3600s test episodes after training
-GAMMA = 0.99                     # Discount factor for long-horizon traffic planning
+SEEDS = [42]
+TOTAL_TIMESTEPS = 100_080       # 139 full PPO rollouts of 720 steps
+N_EVAL_EPISODES = 5
+GAMMA = 0.99
+
+
+class EpisodeSeedWrapper(gym.Wrapper):
+    """Give each environment reset a new, reproducible SUMO random seed."""
+
+    def __init__(self, env, base_seed: int):
+        super().__init__(env)
+        self.next_seed = int(base_seed)
+
+    def reset(self, *, seed=None, options=None):
+        # Respect an explicitly supplied seed. Otherwise use the next seed
+        # in this environment's deterministic episode sequence.
+        actual_seed = self.next_seed if seed is None else int(seed)
+        self.next_seed = actual_seed + 1
+        return self.env.reset(seed=actual_seed, options=options)
+
 
 def set_global_seed(seed: int):
-    """Lock all random number generators so every algorithm faces identical conditions."""
+    """Seed Python, NumPy, and PyTorch random number generators."""
     random.seed(seed)
     np.random.seed(seed)
     torch.manual_seed(seed)
     if torch.cuda.is_available():
         torch.cuda.manual_seed_all(seed)
 
+
 def make_sumo_env(algo_name: str, seed: int, is_eval: bool = False, use_gui: bool = False):
-    """
-    Create a standardized SUMO environment.
-    - is_eval=False: Training environment (100,000 steps of trial-and-error learning).
-    - is_eval=True : Testing environment (5 unseen episodes with deterministic policy).
-    """
-   
+    """Create the common, single-environment SUMO experiment setup."""
+
     net_file = "nets/2way-single-intersection/single-intersection.net.xml"
     route_file = "nets/2way-single-intersection/single-intersection-gen.rou.xml"
 
-   
     if not os.path.exists(route_file):
-        route_file = glob.glob("nets/2way-single-intersection/*.rou.xml")[0]
+        candidates = glob.glob("nets/2way-single-intersection/*.rou.xml")
+        if not candidates:
+            raise FileNotFoundError(
+                "No SUMO route file found in nets/2way-single-intersection/"
+            )
+        route_file = candidates[0]
 
-    # Use offset seed (+10000) for evaluation so all models are tested on the
-    # EXACT same 5 unseen traffic scenarios without overfitting to training seeds.
-    env_seed = seed + 10000 if is_eval else seed
+    # Keep all evaluation seeds separate from the training seed range.
+    env_seed = int(seed + 10000 if is_eval else seed)
     mode_tag = "eval" if is_eval else "train"
     csv_path = os.path.join("results", f"{mode_tag}_{algo_name}_seed_{seed}")
     os.makedirs("results", exist_ok=True)
@@ -47,58 +65,133 @@ def make_sumo_env(algo_name: str, seed: int, is_eval: bool = False, use_gui: boo
         "sumo-rl-v0",
         net_file=net_file,
         route_file=route_file,
-        num_seconds=3600,                    # 1-hour episode truncation (720 steps)
-        delta_time=5,                        # 5-second decision interval
-        yellow_time=3,                       # Mandatory 3-second yellow light
-        min_green=5,                         # Mandatory minimum green duration
-        reward_fn="diff-waiting-time",       # R_t = W_(t-1) - W_t
+        num_seconds=3600,
+        delta_time=5,
+        yellow_time=3,
+        min_green=5,
+        reward_fn="diff-waiting-time",
+        add_system_info=True,
+        add_per_agent_info=True,
         use_gui=use_gui,
         sumo_seed=env_seed,
         out_csv_name=csv_path
     )
 
-    env.reset(seed=env_seed)
     env.action_space.seed(env_seed)
-    return env
+
+    # The training or evaluation caller performs the first reset. This lets
+    # the wrapper assign a distinct seed to every episode from the start.
+    return EpisodeSeedWrapper(env, base_seed=env_seed)
+
 
 def evaluate_policy_metrics(predict_fn, algo_name: str, seed: int):
     """
-    Standardized 5-episode final exam used by ALL algorithms.
-    Returns average waiting time, average queue length, and cumulative episode reward.
+    Evaluate one trained policy over five independent, reproducible episodes.
+
+    Waiting time is the time-average of SUMO's system mean waiting-time
+    snapshot. Queue length is the time-average halted-vehicle count on
+    controlled incoming lanes, divided by the number of those lanes.
+    Throughput is the number of vehicles that arrived during each episode.
     """
-    eval_env = make_sumo_env(algo_name=algo_name, seed=seed, is_eval=True, use_gui=False)
+    eval_env = make_sumo_env(
+        algo_name=algo_name,
+        seed=seed,
+        is_eval=True,
+        use_gui=False
+    )
 
-    ep_rewards = []
-    ep_mean_waiting_times = []
-    ep_mean_queues = []
+    # Derive the controlled incoming-lane count from the loaded network.
+    base_env = eval_env.unwrapped
+    num_incoming_lanes = sum(
+        len(signal.lanes)
+        for signal in base_env.traffic_signals.values()
+    )
+    if num_incoming_lanes <= 0:
+        eval_env.close()
+        raise RuntimeError("SUMO environment has no controlled incoming lanes.")
 
-    for ep in range(N_EVAL_EPISODES):
-        # Increment seed deterministically across the 5 test episodes
-        obs, info = eval_env.reset(seed=seed + 10000 + ep)
-        terminated = False
-        truncated = False
+    episode_rewards = []
+    episode_waiting_times = []
+    episode_queue_lengths = []
+    episode_throughputs = []
 
-        total_reward = 0.0
-        step_wait_times = []
-        step_queues = []
+    try:
+        for episode_index in range(N_EVAL_EPISODES):
+            obs, info = eval_env.reset(
+                seed=seed + 10000 + episode_index
+            )
 
-        while not terminated and not truncated:
-            action = predict_fn(obs)
-            obs, reward, terminated, truncated, info = eval_env.step(action)
+            terminated = False
+            truncated = False
+            total_reward = 0.0
+            step_wait_times = []
+            step_queues = []
 
-            total_reward += reward
-            step_wait_times.append(info.get("system_mean_waiting_time", 0.0))
-            step_queues.append(info.get("system_total_stopped", 0.0))
+            while not terminated and not truncated:
+                action = predict_fn(obs)
+                obs, reward, terminated, truncated, info = eval_env.step(action)
 
-        ep_rewards.append(total_reward)
-        ep_mean_waiting_times.append(np.mean(step_wait_times))
-        ep_mean_queues.append(np.mean(step_queues))
+                total_reward += float(reward)
+                step_wait_times.append(
+                    float(info["system_mean_waiting_time"])
+                )
+                step_queues.append(
+                    float(info["agents_total_stopped"]) / num_incoming_lanes
+                )
 
-    eval_env.close()
+            episode_rewards.append(total_reward)
+            episode_waiting_times.append(float(np.mean(step_wait_times)))
+            episode_queue_lengths.append(float(np.mean(step_queues)))
+            episode_throughputs.append(
+                float(info["system_total_arrived"])
+            )
+    finally:
+        eval_env.close()
 
     return {
-        "seed": seed,
-        "mean_reward": float(np.mean(ep_rewards)),
-        "mean_waiting_time": float(np.mean(ep_mean_waiting_times)),
-        "mean_queue_length": float(np.mean(ep_mean_queues)),
+        "seed": int(seed),
+        "mean_reward": float(np.mean(episode_rewards)),
+        "mean_waiting_time": float(np.mean(episode_waiting_times)),
+        "eval_std_waiting_time": float(
+            np.std(episode_waiting_times, ddof=1)
+        ),
+        "mean_queue_length": float(np.mean(episode_queue_lengths)),
+        "eval_std_queue_length": float(
+            np.std(episode_queue_lengths, ddof=1)
+        ),
+        "mean_throughput": float(np.mean(episode_throughputs)),
     }
+
+
+def print_final_summary(results_df, algo_name: str):
+    """Print metrics with the correct interpretation for one or many seeds."""
+
+    print(f"\n=== {algo_name} FINAL RESULTS ===")
+
+    if len(results_df) == 1:
+        row = results_df.iloc[0]
+        print("Training seeds: 1")
+        print(
+            "The ± values below are standard deviations across "
+            f"{N_EVAL_EPISODES} evaluation episodes."
+        )
+        waiting_std = row["eval_std_waiting_time"]
+        queue_std = row["eval_std_queue_length"]
+    else:
+        print(f"Training seeds: {len(results_df)}")
+        print("The ± values below are standard deviations across training-seed means.")
+        waiting_std = results_df["mean_waiting_time"].std()
+        queue_std = results_df["mean_queue_length"].std()
+
+    print(
+        f"Waiting Time: {results_df['mean_waiting_time'].mean():.2f} "
+        f"± {waiting_std:.2f} s"
+    )
+    print(
+        f"Queue Length: {results_df['mean_queue_length'].mean():.2f} "
+        f"± {queue_std:.2f} vehicles per incoming lane"
+    )
+    print(
+        f"Mean Throughput: {results_df['mean_throughput'].mean():.2f} "
+        "arrived vehicles per episode"
+    )
