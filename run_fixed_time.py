@@ -1,7 +1,7 @@
 import os
 import pandas as pd
 # Import the shared evaluation base that everyone in the group uses
-from shared_env import SEEDS, evaluate_policy_metrics
+from shared_env import SEEDS, evaluate_policy_metrics, print_final_summary
 
 ALGO_NAME = "Fixed_Time_Baseline"
 
@@ -37,9 +37,7 @@ def run_baseline():
     df.to_csv(f"results/summary_{ALGO_NAME}.csv", index=False)
     
     # Print the final combined score to paste into the Assignment Report
-    print(f"\n=== {ALGO_NAME} FINAL EXAM RESULTS (3-Seed Mean ± Std) ===")
-    print(f"Waiting Time: {df['mean_waiting_time'].mean():.2f} ± {df['mean_waiting_time'].std():.2f} s")
-    print(f"Queue Length: {df['mean_queue_length'].mean():.2f} ± {df['mean_queue_length'].std():.2f} vehicles")
+    print_final_summary(df, ALGO_NAME)
 
 if __name__ == "__main__":
     run_baseline()
