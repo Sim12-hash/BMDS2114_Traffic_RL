@@ -31,18 +31,12 @@ def train_and_evaluate():
         set_global_seed(seed)
         train_env = make_sumo_env(algo_name=ALGO_NAME, seed=seed, is_eval=False)
 
-        # Build DQN with 2-layer MLP neural network (64x64 neurons)
+        # Part A baseline: use the unmodified Stable-Baselines3 2.9.2
+        # DQN defaults. Only seed is supplied for reproducibility.
         model = DQN(
             policy="MlpPolicy",
             env=train_env,
-            learning_rate=1e-3,
-            buffer_size=50_000,
-            learning_starts=1_000,
-            batch_size=64,
-            gamma=GAMMA,                # Locked to 0.99
-            exploration_fraction=0.3,
-            exploration_final_eps=0.05,
-            seed=seed,                  # Explicitly pass seed to SB3
+            seed=seed,
             verbose=0
         )
 
