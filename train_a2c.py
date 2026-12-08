@@ -5,14 +5,7 @@ from shared_env import (
     make_sumo_env, evaluate_policy_metrics, print_final_summary
 )
 
-QUICK_TEST = False
-
-if QUICK_TEST:
-    SEEDS = [42]
-    TOTAL_TIMESTEPS = 20_000
-    ALGO_NAME = "A2C_quick_test8"
-else:
-    ALGO_NAME = "A2C"
+ALGO_NAME = "A2C"
 
 
 def train_and_evaluate():
@@ -23,16 +16,13 @@ def train_and_evaluate():
         set_global_seed(seed)
         train_env = make_sumo_env(algo_name=ALGO_NAME, seed=seed, is_eval=False)
 
-        # Build synchronous Advantage Actor-Critic (A2C) model
+        # Part A baseline: use the unmodified Stable-Baselines3 2.9.2
+        # A2C defaults. Only seed is supplied for reproducibility.
         model = A2C(
             policy="MlpPolicy",
             env=train_env,
-            learning_rate=7e-4,
-            n_steps=5,
-            gamma=GAMMA,                # Locked to 0.99
-            ent_coef=0.001,              # Encourages healthy action exploration
-            seed=seed,                  # Explicitly pass seed to SB3
-            verbose=1
+            seed=seed,
+            verbose=0
         )
 
         model.learn(total_timesteps=TOTAL_TIMESTEPS)
