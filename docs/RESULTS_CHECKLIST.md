@@ -18,13 +18,13 @@ Each algorithm owner should complete this checklist after a run finishes success
 ### Tabular Q-Learning
 
 - [ ] Saved Q-table (`.pkl`)
-- [ ] Human-readable Q-table export (`.csv`, if generated)
-- [ ] Training episode log (`.csv`, if generated)
+- [ ] Human-readable Q-table export (`q_table_seed_42.csv`)
+- [ ] Training episode log (`training_log_seed_42.csv`)
 
 ### DQN, A2C and PPO
 
 - [ ] Saved Stable-Baselines3 model (`.zip`)
-- [ ] SB3 Monitor training log (`.monitor.csv`, if generated)
+- [ ] SB3 Monitor training log (`training_log_seed_42.monitor.csv`)
 
 ## Fixed-Time Baseline
 
