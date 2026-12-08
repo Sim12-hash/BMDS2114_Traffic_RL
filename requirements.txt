@@ -1,5 +1,5 @@
 gymnasium==0.29.1
-sumo-rl
+sumo-rl==1.4.5
 stable-baselines3==2.9.2
 pandas
 numpy
