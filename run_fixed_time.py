@@ -10,12 +10,12 @@ def run_baseline():
     
     print(f"\n--- Running {ALGO_NAME} (No neural network training needed) ---")
     
-    # Loop through the 3 official team random seeds
+    # Loop through the configured training seeds (currently one seed to reduce runtime)
     for seed in SEEDS:
         # A simple stateful counter to keep track of steps inside the inner function
         step_counter = [0]
         
-        # This is the "dumb" AI logic: It doesn't look at the road, 
+        # This baseline controller does not observe traffic conditions; 
         # it just blindly cycles the lights every 30 seconds.
         def fixed_time_logic(raw_obs):
             # Since delta_time is 5s, forcing a switch every 6 steps yields a 30s phase.
@@ -24,7 +24,7 @@ def run_baseline():
             step_counter[0] += 1
             return int(action)
 
-        # Throw this logic into the official standardized team exam simulator
+        # Evaluate using the shared standardized evaluation procedure
         metrics = evaluate_policy_metrics(fixed_time_logic, algo_name=ALGO_NAME, seed=seed)
         all_seed_results.append(metrics)
         print(f"Seed {seed} Eval -> Wait Time: {metrics['mean_waiting_time']:.2f}s | Queue: {metrics['mean_queue_length']:.2f}")
@@ -36,7 +36,7 @@ def run_baseline():
     df = pd.DataFrame(all_seed_results)
     df.to_csv(f"results/summary_{ALGO_NAME}.csv", index=False)
     
-    # Print the final combined score to paste into the Assignment Report
+    # Print the final evaluation summary
     print_final_summary(df, ALGO_NAME)
 
 if __name__ == "__main__":
