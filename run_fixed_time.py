@@ -10,7 +10,7 @@ def run_baseline():
     
     print(f"\n--- Running {ALGO_NAME} (No neural network training needed) ---")
     
-    # Loop through the configured training seeds (currently one seed to reduce runtime)
+    # Loop through evaluation configuration seeds (Fixed-Time has no training stage)
     for seed in SEEDS:
         # A simple stateful counter to keep track of steps inside the inner function
         step_counter = [0]
