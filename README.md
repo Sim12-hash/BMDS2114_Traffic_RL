@@ -2,6 +2,12 @@
 
 A team project for experimenting with reinforcement-learning methods for traffic-signal control in a SUMO single-intersection environment.
 
+## Project direction and workflow
+
+The team's current project concept, assignment mapping, end-to-end workflow, proposed Part B experiments, possible Streamlit prototype and open team-agreement questions are documented in **[docs/PROJECT_OVERVIEW.md](docs/PROJECT_OVERVIEW.md)**.
+
+Please review that document before we finalize the project scope. It is a proposal for team discussion; Part B tuning, robustness testing and the dashboard are not marked as completed until the corresponding experiments and prototype have actually been implemented and checked.
+
 ## Algorithms
 
 - **Fixed-Time Baseline** — non-learning controller; no training stage.
