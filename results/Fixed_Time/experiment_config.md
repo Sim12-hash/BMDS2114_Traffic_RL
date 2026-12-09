@@ -15,6 +15,6 @@
 - Source commit SHA: [record the exact commit used for this run]
 - Deviations from shared configuration: None / [describe]
 - Run date: [record date]
-- Run status: Pending
+- Run status: Completed
 
 Do not mark this run as complete until the episode CSV, summary CSV and expected model/Q-table files have been checked.
