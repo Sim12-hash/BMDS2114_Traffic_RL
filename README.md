@@ -39,7 +39,7 @@ The repository also contains the SUMO network and route files under `nets/`. Exi
 
 ## Environment setup
 
-The project was developed against Python 3.12 and the package versions in `requirements.txt`. SUMO is a separate system dependency and must be installed on each machine.
+The project uses Python 3.12 and the package versions pinned in `requirements.txt`. SUMO is a separate system dependency and must be installed on each machine.
 
 1. Install SUMO and make sure its executable and tools are available through your system `PATH`. Set `SUMO_HOME` if required by your SUMO installation.
 2. From the repository root, create and activate a Python 3.12 virtual environment:
@@ -51,7 +51,17 @@ The project was developed against Python 3.12 and the package versions in `requi
    python -m pip install -r requirements.txt
    ```
 
-3. Run one experiment at a time from the repository root:
+3. Verify the active environment:
+
+   ```powershell
+   python --version
+   python -c "import stable_baselines3; print(stable_baselines3.__version__)"
+   python -c "import gymnasium; print(gymnasium.__version__)"
+   python -m pip show sumo-rl
+   sumo --version
+   ```
+
+4. Run one experiment at a time from the repository root:
 
    ```powershell
    python run_fixed_time.py
@@ -85,34 +95,34 @@ DQN, A2C and PPO use the Stable-Baselines3 2.9.2 constructor defaults except for
 
 Each algorithm has its own folder under `results/`. The scripts save episode-level evaluation results and a summary CSV there. RL scripts also save their trained model or Q-table. Training-monitor logs are saved where implemented.
 
-- `episodes_seed_42.csv`: one row per evaluation episode, including the SUMO seed and the measured metrics.
+- `episodes_seed_42.csv`: one row per evaluation episode, including the SUMO seed and measured metrics.
 - `summary.csv`: aggregated evaluation metrics.
 - `trained_model_seed_42.zip`: Stable-Baselines3 model for DQN/A2C/PPO.
 - `q_table_seed_42.pkl` and `q_table_seed_42.csv`: Q-Learning policy table.
-- `training_log_seed_42.monitor.csv`: SB3 Monitor episode return/length log, where generated.
-- `training_log_seed_42.csv`: Q-Learning episode log, where generated.
+- `training_log_seed_42.monitor.csv`: SB3 Monitor episode return/length log.
+- `training_log_seed_42.csv`: Q-Learning episode log.
 - `experiment_config.md`: exact settings and source commit used for that run.
 
-See [docs/RESULTS_CHECKLIST.md](docs/RESULTS_CHECKLIST.md) before uploading results.
+See [docs/RESULTS_CHECKLIST.md](docs/RESULTS_CHECKLIST.md) before uploading results. For DQN/A2C/PPO, the algorithm-specific README is the complete step-by-step run guide.
 
 ## Metrics
 
 - **Mean waiting time (seconds):** lower is generally better.
 - **Mean queue length (halted vehicles per controlled incoming lane):** lower is generally better.
-- **Mean throughput (arrived vehicles per episode):** higher is generally better, provided the traffic demand and simulation horizon are identical.
+- **Mean throughput (arrived vehicles per episode):** higher is generally better, provided traffic demand and simulation horizon are identical.
 - **Mean reward:** interpret according to the shared reward function; do not compare reward values as if they were the same physical unit as the other metrics.
 
 The standard deviation reported for one training seed is calculated across its five evaluation episodes. It is **not** a standard deviation across independent training runs. One training seed is a runtime-saving limitation and must be disclosed in the report.
 
 ## Git workflow for the team
 
-Use the shared working branch:
+The team's working branch is `fix/reviewed-experiment-setup`. Before switching branches, check `git status` and commit or safely stash any local work.
 
-```powershell
-git switch fix/reviewed-experiment-setup
-git pull --ff-only origin fix/reviewed-experiment-setup
-```
+Each teammate should:
+1. Pull the latest working branch.
+2. Create a personal algorithm branch (for example, `run/dqn-baseline`, `run/a2c-baseline` or `run/ppo-baseline`).
+3. Run the algorithm and update only their own `results/<ALGORITHM>/` folder.
+4. Push that personal branch and open a Pull Request **targeting** `fix/reviewed-experiment-setup`.
+5. Send the PR link to the project lead for review.
 
-Before pulling, check `git status` and commit or safely stash any local work. Do not force-reset, force-push, or merge unrelated branches into this experiment branch. Each teammate should upload only their own algorithm result folder and record the exact commit SHA used for the run.
-
-The branch is the team's working branch; do not treat it as merged into `main` until the team has reviewed the results and agreed to merge.
+Do not have multiple teammates push directly to the shared working branch. Do not merge the working branch into `main` until the team has reviewed all five algorithms and agreed to merge.
