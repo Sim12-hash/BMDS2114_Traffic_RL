@@ -1,28 +1,29 @@
 # Experiment Results Upload Checklist
 
-Each algorithm owner should complete this checklist after a run finishes successfully.
+Each algorithm owner should follow their algorithm-specific README from top to bottom. Those READMEs contain the complete clone/pull, environment setup, version checks, run, verification and GitHub PR instructions.
 
 ## Required for every algorithm
 
-- [ ] Episode-level evaluation CSV (five rows for the five evaluation episodes)
-- [ ] Summary CSV with the aggregate metrics
+- [ ] Episode-level evaluation CSV (five data rows for the five evaluation episodes)
+- [ ] Summary CSV with aggregate metrics
 - [ ] Run-specific `experiment_config.md`
-- [ ] Exact source commit SHA recorded in the run configuration
-- [ ] Confirm evaluation SUMO seeds are 10042–10046 for training/base seed 42
-- [ ] Confirm the run used the shared network, route file, duration and metric definitions
-- [ ] Confirm there are no missing values or fabricated zero values for unavailable metrics
-- [ ] Review the Terminal output for errors before marking the run complete
+- [ ] Exact source commit SHA recorded BEFORE running
+- [ ] Actual Python, SUMO, SUMO-RL and Gymnasium versions recorded
+- [ ] Actual Stable-Baselines3 version recorded for DQN/A2C/PPO; use N/A for Fixed-Time/Q-Learning
+- [ ] Confirm evaluation SUMO seeds are 10042–10046 for base seed 42
+- [ ] Confirm the shared network, route file, simulation duration and metric definitions were used
+- [ ] Check for missing values and confirm unavailable metrics were not replaced with zero
+- [ ] Review terminal output for errors
+- [ ] Mark run status Completed only after all required outputs are present and checked
 
 ## Additional files for learning algorithms
 
 ### Tabular Q-Learning
-
 - [ ] Saved Q-table (`.pkl`)
 - [ ] Human-readable Q-table export (`q_table_seed_42.csv`)
 - [ ] Training episode log (`training_log_seed_42.csv`)
 
 ### DQN, A2C and PPO
-
 - [ ] Saved Stable-Baselines3 model (`.zip`)
 - [ ] SB3 Monitor training log (`training_log_seed_42.monitor.csv`)
 
@@ -33,7 +34,7 @@ Each algorithm owner should complete this checklist after a run finishes success
 - [ ] Run configuration
 - [ ] Do not upload a fake model or training log; Fixed-Time has no training stage
 
-## Suggested per-algorithm folder
+## Expected result folders
 
 ```text
 results/
@@ -44,39 +45,35 @@ results/
 └── PPO/
 ```
 
-The scripts place the generated files in their corresponding folders. Do not rename or manually edit metric values in the CSVs.
+The scripts save outputs into their matching folders. Do not rename files or manually edit metric values. Do not upload `raw_sumo/` telemetry unless the project lead specifically requests it.
 
-## Run-specific experiment_config.md template
+## GitHub collaboration workflow
 
-Copy and complete:
-
-```markdown
-# [Algorithm] Run Configuration
-
-- Algorithm:
-- Training seed: [N/A for Fixed-Time]
-- Evaluation configuration seed:
-- Training timesteps: [N/A for Fixed-Time]
-- Evaluation SUMO seeds:
-- Source commit SHA:
-- Python version:
-- SUMO version:
-- SUMO-RL version:
-- Gymnasium version:
-- Stable-Baselines3 version: [N/A for Fixed-Time/Q-Learning]
-- Deviations from shared configuration: None / [describe]
-- Run date:
-- Run status: Completed / Failed
-```
-
-## Git upload workflow
-
-From the repository root, after reviewing `git status`:
+Each algorithm owner must create a separate branch from the latest `fix/reviewed-experiment-setup` branch and upload only their own result folder. Example for DQN:
 
 ```powershell
-git add results/<YOUR_ALGORITHM_FOLDER>/
-git commit -m "Add <ALGORITHM> training and evaluation results"
-git push origin fix/reviewed-experiment-setup
+git status
+git fetch origin
+git switch fix/reviewed-experiment-setup
+git pull --ff-only origin fix/reviewed-experiment-setup
+git switch -c run/dqn-baseline
+git add results/DQN/
+git status
+git commit -m "Add DQN Part A baseline results"
+git push -u origin run/dqn-baseline
 ```
 
-Only upload the result folder you own. Do not overwrite another teammate's files. If model files are too large for normal Git, coordinate Git LFS or a GitHub Release before uploading.
+Create a Pull Request with:
+- Base: `fix/reviewed-experiment-setup`
+- Compare: the owner's branch (for example, `run/dqn-baseline`)
+
+Do not merge the PR. The project lead reviews the CSVs, model/log files and run configuration, then merges the PR into the working branch. Do not push three teammates' results directly to the same branch at the same time.
+
+If there are local uncommitted changes, commit or safely stash them before switching branches. Never use `git reset --hard` as a shortcut.
+
+## Algorithm-specific instructions
+
+- [DQN run guide](../results/DQN/README.md)
+- [A2C run guide](../results/A2C/README.md)
+- [PPO run guide](../results/PPO/README.md)
+- [Shared experiment configuration](../configs/experiment_config.md)
