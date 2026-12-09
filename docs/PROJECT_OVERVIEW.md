@@ -92,7 +92,7 @@ The current shared Part A configuration is:
 |---|---:|
 | Python | 3.12 |
 | SUMO-RL | 1.4.5 |
-| Gymnasium | 0.29.1 |
+| Gymnasium | 1.4.0 |
 | Stable-Baselines3 | 2.9.2 |
 | RL training seed | 42 |
 | Training budget per RL algorithm | 102,400 environment steps |
