@@ -156,7 +156,7 @@ A useful extension is to evaluate the selected/tuned controller on traffic condi
 
 For a genuine generalization test, train the model on the training configuration and evaluate it on the new scenario **without retraining**. Compare it with the Part A baseline under the same new scenario where possible.
 
-Do not label a scenario as a rush-hour surge unless the SUMO route file actually implements that demand pattern. The current run configuration and route file must be checked before making claims about traffic distributions. A changed traffic scenario is a new experiment and its configuration/seeds must be recorded.
+Do not label a scenario as a rush-hour surge unless the SUMO route file actually implements that demand pattern. In the current route file, the first flow block has `begin=0` and `end=100000` seconds, while each episode runs for only 3,600 seconds. Therefore, only that first block is active during the evaluated episode; its route-specific `vehsPerHour` values differ, creating asymmetric demand, but the one-hour episode does not experience the later flow-rate blocks. Do not describe the current one-hour evaluation as a within-episode rush-hour surge or Gaussian demand profile. A changed traffic scenario is a new experiment and its configuration/seeds must be recorded.
 
 ### 4.4 Actual PPO Part B experiments and current findings
 
