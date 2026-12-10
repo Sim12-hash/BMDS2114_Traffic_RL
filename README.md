@@ -132,3 +132,20 @@ Each teammate should:
 5. Send the PR link to the project lead for review.
 
 Do not have multiple teammates push directly to the shared working branch. Do not merge the working branch into `main` until the team has reviewed all five algorithms and agreed to merge.
+
+
+## Streamlit results dashboard
+
+The dashboard is an **offline results viewer**. It reads the CSV files already saved under results/ and presents algorithm comparisons, training curves and episode-level details. It does not launch training or control a live SUMO simulation.
+
+Create/activate the project's Python 3.12 environment, then install the dashboard requirements:
+
+```powershell
+python -m pip install -r requirements-dashboard.txt
+streamlit run app.py
+```
+
+The dashboard automatically detects available algorithm folders. It will display only algorithms with readable summary CSVs; missing DQN/PPO/A2C results are not filled with example values. After pulling new result files, use the sidebar refresh button or restart Streamlit.
+
+For the current Part A protocol, the evaluation standard deviation is across five evaluation episodes for one trained policy, not across multiple independent training runs. Fixed-Time has no training curve. See the Metric notes tab for definitions and limitations.
+
