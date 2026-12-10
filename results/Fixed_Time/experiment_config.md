@@ -11,10 +11,10 @@
 - Gymnasium version: 0.29.1
 - Stable-Baselines3 version: N/A
 - Python version: 3.12
-- SUMO version: [record the installed version]
-- Source commit SHA: [record the exact commit used for this run]
-- Deviations from shared configuration: None / [describe]
-- Run date: [record date]
-- Run status: Completed
+- SUMO version: Not recorded for this historical run; cannot be verified retrospectively.
+- Source commit SHA: Not captured in the current run record.
+- Deviations from shared configuration: SUMO executable version and exact source revision were not recorded.
+- Run date: Not recorded in the current run record.
+- Run status: Completed - episode CSV and summary CSV are present; simulator-version and source-revision metadata are incomplete.
 
 Do not mark this run as complete until the episode CSV, summary CSV and expected model/Q-table files have been checked.
