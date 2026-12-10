@@ -44,3 +44,8 @@ Both Part B candidate runs use the shared 102,400-step budget and the same five 
 | Hard-voting ensemble | 10.3702 | 0.1713 | 6.2808 | 0.0362 | 2696.2 |
 
 Neither single tuned configuration reduced mean waiting time relative to the Part A default. The ensemble had the lowest waiting-time mean by a small margin, but its throughput was lower and queue mean slightly higher than the default. Report this as a trade-off based on one training seed and five evaluation scenarios, not as proven generalization or a robust universal improvement.
+
+
+## Current route-file horizon note
+
+The evaluated route file uses a first flow block from 0 to 100,000 seconds, while each experiment runs for 3,600 seconds. Only that first block is active in the current one-hour episodes. Its route-specific flow rates are asymmetric but constant during the evaluated hour. The later route-file flow blocks do not create an intra-episode surge in the current experiments. Do not write that the current one-hour results were obtained under a Gaussian or time-varying rush-hour profile.
