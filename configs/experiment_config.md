@@ -22,6 +22,16 @@ This file records the current Part A baseline configuration. If a run uses diffe
 | Reward function | `diff-waiting-time` |
 | System/per-agent info | Enabled |
 
+## SUMO executable version and provenance limitation
+
+SUMO is installed separately from the Python packages and is not pinned by `requirements.txt`. Current algorithm run records show:
+
+- DQN: SUMO 1.29.0.
+- PPO: SUMO 1.28.0.
+- Fixed-Time, Q-Learning and A2C: SUMO executable version not recorded in their current run-specific configuration files.
+
+Therefore, the five experiments share the network, route file, episode duration, signal timing, evaluation seeds and metric definitions in this repository, but the exact SUMO executable build was not standardized or fully recorded for every run. Do not replace these entries with one invented common version. This limitation should be disclosed when interpreting algorithm comparisons. For a future strictly controlled rerun, install and record one exact SUMO version for every algorithm and rerun all affected experiments.
+
 ## Algorithm-specific settings
 
 ### Fixed-Time Baseline
