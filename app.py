@@ -113,8 +113,8 @@ available_algorithms = list(summaries.keys())
 st.sidebar.header("Explore")
 selected_algorithm = st.sidebar.selectbox("Algorithm", available_algorithms)
 
-overview_tab, comparison_tab, training_tab, episode_tab, notes_tab = st.tabs(
-    ["Overview", "Algorithm comparison", "Training analysis", "Episode details", "Metric notes"]
+overview_tab, comparison_tab, training_tab, episode_tab, simulation_tab, notes_tab = st.tabs(
+    ["Overview", "Algorithm comparison", "Training analysis", "Episode details", "SUMO simulation", "Metric notes"]
 )
 
 with overview_tab:
@@ -198,6 +198,41 @@ with episode_tab:
             file_name=f"{selected_algorithm.lower()}_episodes.csv",
             mime="text/csv",
         )
+
+with simulation_tab:
+    st.subheader("SUMO simulation demonstration")
+    st.caption("Display an authentic SUMO-GUI recording, GIF, or screenshot. This page does not launch or control SUMO.")
+    uploaded_media = st.file_uploader(
+        "Upload a SUMO screen recording (MP4/MOV) or screenshot (PNG/JPG)",
+        type=["mp4", "mov", "m4v", "png", "jpg", "jpeg"],
+        key="sumo_demo_upload",
+    )
+    if uploaded_media is not None:
+        suffix = Path(uploaded_media.name).suffix.lower()
+        if suffix in [".mp4", ".mov", ".m4v"]:
+            st.video(uploaded_media)
+        else:
+            st.image(uploaded_media, caption="Uploaded SUMO simulation screenshot", use_container_width=True)
+    else:
+        media_dir = ROOT / "assets"
+        video_path = media_dir / "sumo_demo.mp4"
+        gif_path = media_dir / "sumo_demo.gif"
+        image_path = media_dir / "sumo_demo.png"
+        if video_path.exists():
+            st.video(str(video_path))
+        elif gif_path.exists():
+            st.image(str(gif_path), caption="SUMO simulation recording", use_container_width=True)
+        elif image_path.exists():
+            st.image(str(image_path), caption="SUMO simulation screenshot", use_container_width=True)
+        else:
+            st.info("No SUMO demo media is stored yet. Upload a genuine recording or screenshot above, or add assets/sumo_demo.mp4, assets/sumo_demo.gif, or assets/sumo_demo.png.")
+    st.markdown(
+        """
+        **Recommended demonstration:** record the actual SUMO-GUI while running a saved controller and show the same run's algorithm name and evaluation seed in your presentation.
+        
+        A live, interactive SUMO window embedded inside this page is a separate integration project. It requires starting SUMO in a controlled process, connecting through TraCI, managing simulation lifecycle and streaming rendered frames. Do not describe this offline media viewer as live control.
+        """
+    )
 
 with notes_tab:
     st.subheader("How to interpret the dashboard")
