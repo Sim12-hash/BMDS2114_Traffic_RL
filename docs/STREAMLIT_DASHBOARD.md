@@ -8,7 +8,7 @@ It does not train algorithms, change model parameters, or control a live SUMO si
 
 ## Required Python environment (Windows PowerShell)
 
-Use Python **3.12.x**. Do not use an unverified global Python installation or Python 3.14 for this project.
+Use Python **3.12.x**. Do not use an unverified global Python installation or Python 3.14 for this project. The dashboard has a lightweight dependency file and does not install the SUMO/RL training stack just to display saved results.
 
 From the repository root:
 
