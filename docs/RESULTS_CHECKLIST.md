@@ -7,14 +7,14 @@ Each algorithm owner should follow their algorithm-specific README from top to b
 - [ ] Episode-level evaluation CSV (five data rows for the five evaluation episodes)
 - [ ] Summary CSV with aggregate metrics
 - [ ] Run-specific `experiment_config.md`
-- [ ] Exact source commit SHA recorded BEFORE running
-- [ ] Actual Python, SUMO, SUMO-RL and Gymnasium versions recorded
+- [ ] Exact source commit SHA recorded BEFORE running; if it was not captured, write `Not captured at run time` and disclose the provenance limitation (do not guess or use the current commit)
+- [ ] Actual Python, SUMO, SUMO-RL and Gymnasium versions recorded; if a historical version is unknown, mark it `Not recorded` rather than inferring it
 - [ ] Actual Stable-Baselines3 version recorded for DQN/A2C/PPO; use N/A for Fixed-Time/Q-Learning
 - [ ] Confirm evaluation SUMO seeds are 10042–10046 for base seed 42
 - [ ] Confirm the shared network, route file, simulation duration and metric definitions were used
 - [ ] Check for missing values and confirm unavailable metrics were not replaced with zero
 - [ ] Review terminal output for errors
-- [ ] Mark run status Completed only after all required outputs are present and checked
+- [ ] Mark run status Completed only after output files are present and checked; keep missing runtime metadata explicitly noted even if the result artifacts are complete
 
 ## Additional files for learning algorithms
 
