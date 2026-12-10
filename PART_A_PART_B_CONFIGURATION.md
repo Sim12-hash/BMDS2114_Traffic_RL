@@ -22,3 +22,25 @@ The assignment brief asks the team to train diverse approaches, compare performa
 
 ## Important limitation
 One training seed is a runtime-saving compromise. The five evaluation episodes measure variability across test traffic scenarios for one trained model; they do not estimate variability across independent training runs. The report must state this limitation and must not label the five-episode standard deviation as a multi-seed standard deviation.
+
+
+## Actual Part B implementation and results (verified from code and CSV)
+
+The current `tune_ppo_part_b.py` script uses the Part A PPO default as a comparison reference and evaluates two trained configurations:
+
+| Configuration | n_steps | batch_size | learning_rate | ent_coef |
+|---|---:|---:|---:|---:|
+| Part A default PPO | 2048 | 64 | 3e-4 | 0.00 |
+| cfg1_nsteps720 | 720 | 90 | 3e-4 | 0.00 |
+| cfg2_nsteps720_ent001 | 720 | 90 | 3e-4 | 0.01 |
+
+Both Part B candidate runs use the shared 102,400-step budget and the same five evaluation SUMO seeds. The implemented script does not run a 20,000-step proxy screen and does not test a 1e-4 learning rate. The comparison from Part A default to cfg1 changes both rollout length and batch size; cfg1 versus cfg2 isolates the entropy coefficient. Do not describe the whole sequence as a one-parameter-at-a-time ablation.
+
+| Configuration | Mean wait (s) | SD (s) | Mean queue (veh/lane) | Queue SD | Throughput |
+|---|---:|---:|---:|---:|---:|
+| Part A default PPO | 10.5017 | 0.1555 | 6.2589 | 0.0239 | 2736.6 |
+| cfg1_nsteps720 | 12.6705 | 0.1622 | 6.6154 | 0.0441 | 2862.4 |
+| cfg2_nsteps720_ent001 | 11.0932 | 0.1554 | 6.3259 | 0.0473 | 2728.6 |
+| Hard-voting ensemble | 10.3702 | 0.1713 | 6.2808 | 0.0362 | 2696.2 |
+
+Neither single tuned configuration reduced mean waiting time relative to the Part A default. The ensemble had the lowest waiting-time mean by a small margin, but its throughput was lower and queue mean slightly higher than the default. Report this as a trade-off based on one training seed and five evaluation scenarios, not as proven generalization or a robust universal improvement.
