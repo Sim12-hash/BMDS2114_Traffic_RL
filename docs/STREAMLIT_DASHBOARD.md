@@ -2,55 +2,86 @@
 
 ## Purpose
 
-This is an offline analytical dashboard for the BMDS2114 Traffic Light Problem. It reads saved experiment outputs from the repository's results folders.
+This dashboard is an offline analysis and presentation interface for the BMDS2114 Traffic Light Problem. It reads experiment CSVs saved in the repository and can display an authentic SUMO screen recording or screenshot.
 
-It does not:
-- start model training;
-- modify model parameters;
-- run or control SUMO;
-- claim that live traffic-light control is implemented.
+It does not train algorithms, change model parameters, or control a live SUMO simulation.
 
-## Setup
+## Required Python environment (Windows PowerShell)
 
-Use the repository's Python 3.12 environment. From the repository root:
+Use Python **3.12.x**. Do not use an unverified global Python installation or Python 3.14 for this project.
+
+From the repository root:
 
 ```powershell
+py -0p
+py -3.12 --version
+py -3.12 -m venv .venv
+.\.venv\Scripts\Activate.ps1
+python --version
+python -m pip install --upgrade pip
 python -m pip install -r requirements-dashboard.txt
 streamlit run app.py
 ```
 
-Streamlit will print a local URL in the terminal. Open that URL in a browser.
+After activation, `python --version` should report Python 3.12.x. If PowerShell blocks activation, run this once in the current terminal:
+
+```powershell
+Set-ExecutionPolicy -Scope Process -ExecutionPolicy Bypass
+.\.venv\Scripts\Activate.ps1
+```
+
+To verify the main packages:
+
+```powershell
+python -c "import streamlit, pandas, gymnasium, stable_baselines3; print('Streamlit', streamlit.__version__); print('Pandas', pandas.__version__); print('Gymnasium', gymnasium.__version__); print('SB3', stable_baselines3.__version__)"
+```
+
+The dashboard uses the same project dependency file plus Streamlit. SUMO itself is not required just to open the saved-results dashboard; SUMO is required to run or record a new simulation.
 
 ## Pages
 
 - **Overview:** selected algorithm's main metrics and a file-presence checklist.
-- **Algorithm comparison:** compare the algorithms that have readable summary.csv files.
+- **Algorithm comparison:** compare algorithms that have readable summary CSVs.
 - **Training analysis:** plot episode reward and a 10-episode moving average from SB3 Monitor logs or the Q-Learning training log. Incomplete Q-Learning episodes are excluded.
-- **Episode details:** inspect the five evaluation episodes and download the selected CSV.
-- **Metric notes:** explains metric units and the single-training-seed limitation.
+- **Episode details:** inspect evaluation episodes and download the selected CSV.
+- **SUMO simulation:** upload an authentic SUMO screen recording/screenshot, or automatically display a media file placed in `assets/`.
+- **Metric notes:** explains metric units and limitations.
 
-## Expected files
+## SUMO media
 
-For each algorithm, the dashboard looks for:
+The SUMO simulation page accepts MP4/MOV/M4V recordings and PNG/JPG screenshots. It also automatically looks for:
 
-- results/<ALGORITHM>/summary.csv
-- results/<ALGORITHM>/episodes_seed_42.csv
+- `assets/sumo_demo.mp4`
+- `assets/sumo_demo.gif`
+- `assets/sumo_demo.png`
 
-For training charts, it also looks for one of:
+Create the recording by running the actual SUMO-GUI with the chosen controller and capturing the desktop using a screen recorder. Keep the algorithm name, configuration and evaluation seed with the recording so the demonstration is reproducible.
 
-- results/<ALGORITHM>/training_log_seed_42.monitor.csv
-- results/Q_Learning/training_log_seed_42.csv
+This is recorded media, not live embedded SUMO. A genuinely live interactive SUMO view would require a separate integration using a managed SUMO process, TraCI and frame streaming.
 
-The dashboard detects Fixed-Time, Q-Learning, DQN, A2C and PPO automatically. It does not create placeholder data for algorithms whose results have not yet been merged into the current branch.
+## Expected result files
+
+For each algorithm:
+
+- `results/<ALGORITHM>/summary.csv`
+- `results/<ALGORITHM>/episodes_seed_42.csv`
+
+Training charts use one of:
+
+- `results/<ALGORITHM>/training_log_seed_42.monitor.csv`
+- `results/Q_Learning/training_log_seed_42.csv`
+
+The dashboard detects Fixed-Time, Q-Learning, DQN, A2C and PPO. It only displays algorithms with readable result files and never creates placeholder metrics.
 
 ## Metric interpretation
 
-- Waiting time is the time-averaged system mean waiting time returned by SUMO-RL.
-- Queue is the time-averaged halted-vehicle count on controlled incoming lanes divided by the number of controlled incoming lanes; unit: vehicles per incoming lane.
-- Throughput is the number of arrived vehicles per episode.
-- Reward is the sum of diff-waiting-time rewards and is not a physical unit.
-- The current protocol has one training seed and five evaluation episodes. Evaluation SD is not training-seed SD.
+- Waiting time: time-averaged system mean waiting time returned by SUMO-RL.
+- Queue: time-averaged halted vehicles on controlled incoming lanes divided by the number of controlled incoming lanes; unit: vehicles per incoming lane.
+- Throughput: arrived vehicles per episode.
+- Reward: sum of `diff-waiting-time` rewards; not a physical unit.
+- Evaluation SD: variation across five evaluation episodes for one training seed, not across independent training runs.
+- Fixed-Time has no training curve because it does not train.
 
-## Refreshing data
+## Refresh
 
-The app reads the local repository files on each run. After pulling new results, click **Refresh result files** in the sidebar or restart the Streamlit process.
+After pulling new results, click **Refresh result files** in the sidebar or restart Streamlit.
