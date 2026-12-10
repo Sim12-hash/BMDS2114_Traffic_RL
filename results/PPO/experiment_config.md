@@ -11,10 +11,10 @@
 - Gymnasium version: 0.29.1
 - Stable-Baselines3 version: 2.9.2
 - Python version: 3.12
-- SUMO version: [record the installed version]
+- SUMO version：1.28.0
 - Source commit SHA: [record the exact commit used for this run]
-- Deviations from shared configuration: None / [describe]
-- Run date: [record date]
-- Run status: Pending
+- Deviations from shared configuration: None
+- Run date：2026-12-10
+- Run status: Completed
 
 Do not mark this run as complete until the episode CSV, summary CSV and expected model/Q-table files have been checked.

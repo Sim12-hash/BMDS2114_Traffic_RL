@@ -10,11 +10,11 @@
 - SUMO-RL version: 1.4.5
 - Gymnasium version: 0.29.1
 - Stable-Baselines3 version: 2.9.2
-- Python version: 3.12.10
-- SUMO version: 1.28.0
-- Source commit SHA: 5d6135dc178fc2723554883021784328c8e9f1d4
-- Deviations from shared configuration: Python 3.12 used directly without a virtual environment.
-- Run date: 2026-12-10
-- Run status: Completed
+- Python version: 3.12
+- SUMO version: [record the installed version]
+- Source commit SHA: [record the exact commit used for this run]
+- Deviations from shared configuration: None / [describe]
+- Run date: [record date]
+- Run status: Pending
 
 Do not mark this run as complete until the episode CSV, summary CSV and expected model/Q-table files have been checked.
