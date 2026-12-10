@@ -132,11 +132,11 @@ with overview_tab:
     for col, (label, mean_col, std_col, unit) in zip(cards, metric_specs):
         if mean_col in chosen.index:
             value = pd.to_numeric(pd.Series([chosen[mean_col]]), errors="coerce").iloc[0]
-            delta = None
+            help_text = None
             if std_col and std_col in chosen.index:
                 sd = pd.to_numeric(pd.Series([chosen[std_col]]), errors="coerce").iloc[0]
-                delta = f"Evaluation SD: {sd:.3f}"
-            col.metric(label, f"{value:,.2f} {unit}", delta=delta)
+                help_text = f"Evaluation standard deviation across the five test episodes: {sd:.3f}"
+            col.metric(label, f"{value:,.2f} {unit}", help=help_text)
         else:
             col.metric(label, "Not available")
 
