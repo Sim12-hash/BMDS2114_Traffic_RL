@@ -97,3 +97,8 @@ Each algorithm folder should contain an `experiment_config.md` copied from the t
 - Actual evaluation SUMO seeds
 - Any deviations from this shared configuration
 - Date/time and machine information if required by the assignment
+
+
+## Traffic-demand horizon check
+
+The configured route file is `nets/2way-single-intersection/single-intersection-gen.rou.xml`. Its first flow block has `begin=0` and `end=100000` seconds; the next block does not begin until 100000 seconds. The evaluation episode lasts 3600 seconds. Consequently, the current one-hour evaluation sees only the first block. Demand is asymmetric because route-specific `vehsPerHour` values differ, but flow rates do not change within the evaluated hour. Do not describe this as a Gaussian rush-hour curve or as an observed within-episode surge. If this project later uses a different route file or time horizon, update the run record and rerun the affected experiments.
