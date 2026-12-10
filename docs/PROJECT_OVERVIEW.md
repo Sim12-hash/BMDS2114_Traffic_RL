@@ -92,7 +92,7 @@ The current shared Part A configuration is:
 |---|---:|
 | Python | 3.12 |
 | SUMO-RL | 1.4.5 |
-| Gymnasium | 1.4.0 |
+| Gymnasium | 0.29.1 |
 | Stable-Baselines3 | 2.9.2 |
 | RL training seed | 42 |
 | Training budget per RL algorithm | 102,400 environment steps |
@@ -101,6 +101,8 @@ The current shared Part A configuration is:
 | Episode duration | 3,600 simulated seconds |
 | SUMO-RL decision interval | 5 seconds |
 | Reward function | `diff-waiting-time` |
+
+**Recorded SUMO-version limitation:** The SUMO executable version was not pinned as a shared dependency for every run. The current DQN run record reports SUMO 1.29.0, while the PPO run record reports SUMO 1.28.0. The Fixed-Time, Q-Learning and A2C run records do not capture their SUMO executable version. Do not describe all five results as having used one identical SUMO version. The network, route file, episode duration, decision timing, evaluation seeds and metric definitions are aligned in the shared experiment setup, but the unstandardized simulator version remains a limitation when interpreting cross-algorithm differences.
 
 Fixed-Time has no training phase; seed 42 is only used as its evaluation configuration reference. Q-Learning is a custom implementation. DQN, A2C and PPO use the pinned Stable-Baselines3 implementation and the shared Part A configuration documented in `configs/experiment_config.md`.
 
@@ -156,7 +158,28 @@ For a genuine generalization test, train the model on the training configuration
 
 Do not label a scenario as a rush-hour surge unless the SUMO route file actually implements that demand pattern. The current run configuration and route file must be checked before making claims about traffic distributions. A changed traffic scenario is a new experiment and its configuration/seeds must be recorded.
 
-### 4.4 Consider model combination and system efficiency
+### 4.4 Actual PPO Part B experiments and current findings
+
+The implemented `tune_ppo_part_b.py` uses the Part A PPO default as a reference and trains two additional configurations:
+
+| Configuration | n_steps | batch_size | learning_rate | ent_coef |
+|---|---:|---:|---:|---:|
+| Part A default PPO | 2048 | 64 | 3e-4 | 0.00 |
+| cfg1_nsteps720 | 720 | 90 | 3e-4 | 0.00 |
+| cfg2_nsteps720_ent001 | 720 | 90 | 3e-4 | 0.01 |
+
+The script uses the shared 102,400-step training budget and the same five evaluation SUMO seeds. It does not run a 20,000-step proxy screen and does not test a 1e-4 learning rate. Moving from the Part A default to cfg1 changes both n_steps and batch_size; only cfg1 versus cfg2 isolates ent_coef.
+
+| Configuration | Mean wait (s) | SD (s) | Mean queue (veh/lane) | Queue SD | Throughput |
+|---|---:|---:|---:|---:|---:|
+| Part A default PPO | 10.5017 | 0.1555 | 6.2589 | 0.0239 | 2736.6 |
+| cfg1_nsteps720 | 12.6705 | 0.1622 | 6.6154 | 0.0441 | 2862.4 |
+| cfg2_nsteps720_ent001 | 11.0932 | 0.1554 | 6.3259 | 0.0473 | 2728.6 |
+| Hard-voting ensemble | 10.3702 | 0.1713 | 6.2808 | 0.0362 | 2696.2 |
+
+Neither single tuned configuration reduced mean waiting time relative to the Part A default. The ensemble had the lowest waiting-time mean by a small margin, but throughput was lower and mean queue was slightly higher than the default. This is a trade-off from one training seed and five evaluation scenarios, not proof of generalization or a robust universal improvement.
+
+### 4.5 Consider further model combination and system efficiency
 
 The assignment asks us to consider combining models. We should first complete and analyse the single-model comparison. If time and technical feasibility allow, we can then investigate a justified combination or hybrid strategy. This is an extension to evaluate, not a result to claim in advance.
 
@@ -212,9 +235,21 @@ The report should be based on the team's actual implementation and measured outp
 
 ## 8. Current project status
 
-The repository currently contains the shared SUMO-RL environment, the Fixed-Time and four RL experiment scripts, the shared Part A configuration, result folders and per-algorithm run instructions.
+The repository contains the shared SUMO-RL environment, the Fixed-Time and four RL experiment scripts, the shared Part A configuration, result folders and per-algorithm run instructions. Part A result files are present for Fixed-Time, Q-Learning, DQN, A2C and PPO on the working branch.
 
-Fixed-Time and Tabular Q-Learning results have been added to the working branch. DQN, A2C and PPO Part A runs still need to be completed and checked before the full Part A comparison can be finalized. Part B tuning, new-scenario testing and the Streamlit prototype are planned next stages, not completed deliverables.
+The current Part B implementation contains two PPO configurations and a hard-voting ensemble evaluated on the same five SUMO seeds. It does not implement a 20,000-step proxy-screening stage, a 1e-4 learning-rate experiment, or an unseen-demand generalization test. The Streamlit dashboard remains a separate draft PR and has not been runtime-validated; it is an offline results/media viewer, not a live SUMO controller.
+
+Current Part A summary metrics (means and evaluation-episode SDs) are:
+
+| Controller | Mean waiting time (s) | Eval SD (s) | Mean queue (veh/lane) | Queue SD | Throughput (arrivals/episode) |
+|---|---:|---:|---:|---:|---:|
+| Fixed-Time | 28.0608 | 0.0506 | 7.3272 | 0.0079 | 2409.4 |
+| Q-Learning | 12.1796 | 0.3258 | 7.7605 | 0.1648 | 2569.8 |
+| DQN | 11.8868 | 0.2422 | 8.2420 | 0.0429 | 2487.2 |
+| A2C | 13.6279 | 0.1201 | 7.4347 | 0.0787 | 2778.2 |
+| PPO | 10.5017 | 0.1555 | 6.2589 | 0.0239 | 2736.6 |
+
+The SD values describe the five evaluation episodes for one trained policy (one training seed per RL algorithm), not variation across independent training runs. Queue is time-averaged halted vehicles per controlled incoming lane.
 
 See:
 - [Shared experiment configuration](../configs/experiment_config.md)
