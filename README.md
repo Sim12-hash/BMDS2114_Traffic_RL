@@ -132,3 +132,10 @@ Each teammate should:
 5. Send the PR link to the project lead for review.
 
 Do not have multiple teammates push directly to the shared working branch. Do not merge the working branch into `main` until the team has reviewed all five algorithms and agreed to merge.
+
+## Part B evaluation, figures, and Streamlit dashboard
+
+- **Part B tuning & ensemble (`tune_ppo_part_b.py`):** Reuses saved Part A PPO and Part B `cfg1`/`cfg2`/`ensemble` checkpoints; pass `--include-cfg0` to run the optional isolated `n_steps=720, batch_size=64` single-factor control.
+- **Independent final test seeds (`evaluate_independent_seeds.py`):** Evaluates saved controllers on five unseen SUMO seeds (`20042–20046`) without retraining, writing `results/PPO_PartB/independent_test_summary_20042_20046.csv`.
+- **Reproducible report figures (`generate_report_figures.py`):** Generates `docs/figures/fig1_sumo_eda.png` through `fig5_part_b_comparison.png` directly from committed route XML, training logs, and CSV summaries.
+- **Offline Streamlit dashboard (`app.py`):** Install `requirements-dashboard.txt` and run `streamlit run app.py` to inspect Part A, Part B, training curves, and per-episode diagnostics offline (see [docs/STREAMLIT_DASHBOARD.md](docs/STREAMLIT_DASHBOARD.md)).

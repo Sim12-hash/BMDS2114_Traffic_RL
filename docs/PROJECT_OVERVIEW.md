@@ -168,7 +168,7 @@ The implemented `tune_ppo_part_b.py` uses the Part A PPO default as a reference 
 | cfg1_nsteps720 | 720 | 90 | 3e-4 | 0.00 |
 | cfg2_nsteps720_ent001 | 720 | 90 | 3e-4 | 0.01 |
 
-The script uses the shared 102,400-step training budget and the same five evaluation SUMO seeds. It does not run a 20,000-step proxy screen and does not test a 1e-4 learning rate. Moving from the Part A default to cfg1 changes both n_steps and batch_size; only cfg1 versus cfg2 isolates ent_coef.
+The script requests the shared 102,400-step training budget (`n_steps=720` completes 143 whole SB3 rollouts = `102,960` actual steps, +0.55% overshoot) and evaluates on the same five common evaluation SUMO seeds (`10042–10046`). Moving from Part A default to `cfg1` changes both `n_steps` and `batch_size`; only `cfg1` versus `cfg2` isolates `ent_coef` (an optional single-factor control `cfg0_nsteps720_batch64` can be run via `python tune_ppo_part_b.py --include-cfg0`). For post-selection generalization checks on unseen seeds (`20042–20046`), run `python evaluate_independent_seeds.py`. Report figures are generated reproducibly by `python generate_report_figures.py` into `docs/figures/`.
 
 | Configuration | Mean wait (s) | SD (s) | Mean queue (veh/lane) | Queue SD | Throughput |
 |---|---:|---:|---:|---:|---:|

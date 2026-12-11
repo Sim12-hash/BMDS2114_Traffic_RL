@@ -30,9 +30,12 @@ Outputs:
     comparison table written to results/PPO_PartB/part_b_summary.csv.
 """
 
+import argparse
+import math
 import os
 import time
 from collections import Counter
+import numpy as np
 import pandas as pd
 from stable_baselines3 import PPO
 from stable_baselines3.common.monitor import Monitor
@@ -57,6 +60,19 @@ PART_B_DIR = get_results_dir("PPO_PartB")
 
 # Controlled hyperparameter configurations compared against Part A defaults
 # (Part A defaults: n_steps=2048, batch_size=64, learning_rate=3e-4, ent_coef=0.0)
+CFG0_ABLATION = {
+    # Optional single-factor control: only n_steps differs from Part A default
+    # (2048 -> 720); batch_size stays at the SB3 default of 64.
+    # Enable with: python tune_ppo_part_b.py --include-cfg0
+    "name": "cfg0_nsteps720_batch64",
+    "params": {
+        "n_steps": 720,
+        "batch_size": 64,
+        "learning_rate": 3e-4,
+        "ent_coef": 0.0,
+    },
+}
+
 TUNING_CONFIGS = [
     {
         "name": "cfg1_nsteps720",
@@ -77,6 +93,39 @@ TUNING_CONFIGS = [
         },
     },
 ]
+
+
+# The hard-voting ensemble keeps its ORIGINAL three members so that its result on
+# the common evaluation seeds stays reproducible. cfg0 is an ablation control
+# only and is NOT an ensemble member.
+ENSEMBLE_MEMBERS = ["part_a_default", "cfg1_nsteps720", "cfg2_nsteps720_ent001"]
+
+
+def requested_vs_actual_steps(n_steps: int) -> int:
+    """SB3 PPO always completes whole rollouts, so actual steps >= requested."""
+    return int(math.ceil(TOTAL_TIMESTEPS / n_steps) * n_steps)
+
+
+def metrics_from_episode_csv(path: str):
+    """Recompute summary metrics from a saved 5-episode CSV (no re-simulation)."""
+    df = pd.read_csv(path)
+    return {
+        "mean_reward": float(df["episode_reward"].mean()),
+        "mean_waiting_time": float(df["time_averaged_system_mean_waiting_time"].mean()),
+        "eval_std_waiting_time": float(df["time_averaged_system_mean_waiting_time"].std(ddof=1)),
+        "mean_queue_length": float(df["average_halted_vehicles_per_incoming_lane"].mean()),
+        "eval_std_queue_length": float(df["average_halted_vehicles_per_incoming_lane"].std(ddof=1)),
+        "mean_throughput": float(df["arrived_vehicles"].mean()),
+    }
+
+
+def load_previous_train_times():
+    """Keep wall-clock training times recorded by earlier runs."""
+    path = os.path.join(PART_B_DIR, "part_b_summary.csv")
+    if not os.path.exists(path):
+        return {}
+    old = pd.read_csv(path)
+    return {r["model_name"]: r["train_time_min"] for _, r in old.iterrows()}
 
 
 # ==============================================================================
@@ -127,8 +176,9 @@ def make_voting_ensemble_fn(models_dict: dict, best_model_name: str):
 # ==============================================================================
 # MAIN PART B AUTOMATED PIPELINE
 # ==============================================================================
-def run_part_b():
+def run_part_b(include_cfg0: bool = False):
     """Execute Part B baseline loading, hyperparameter tuning, and ensemble evaluation."""
+    configs_to_run = ([CFG0_ABLATION] if include_cfg0 else []) + TUNING_CONFIGS
     # Guard check: Part A baseline must exist before running Part B comparisons
     if not os.path.exists(PART_A_MODEL_PATH):
         raise FileNotFoundError(
@@ -138,6 +188,7 @@ def run_part_b():
 
     results = []
     trained_models = {}
+    previous_times = load_previous_train_times()
 
     # --------------------------------------------------------------------------
     # STEP 1: Load Part A Baseline PPO (Control Reference - No Retraining)
@@ -165,6 +216,8 @@ def run_part_b():
         "learning_rate": 3e-4,
         "ent_coef": 0.0,
         "train_time_min": None,  # Trained earlier in Part A; kept blank instead of 0
+        "requested_timesteps": TOTAL_TIMESTEPS,
+        "actual_timesteps": requested_vs_actual_steps(2048),
         "mean_waiting_time": float(base_metrics["mean_waiting_time"]),
         "eval_std_waiting_time": float(base_metrics["eval_std_waiting_time"]),
         "mean_queue_length": float(base_metrics["mean_queue_length"]),
@@ -177,7 +230,7 @@ def run_part_b():
     # STEP 2: Automated Hyperparameter Tuning Loop
     # --------------------------------------------------------------------------
     print("\n=== [Step 2/3] Running Automated Part B Hyperparameter Tuning ===")
-    for cfg in TUNING_CONFIGS:
+    for cfg in configs_to_run:
         name = cfg["name"]
         params = cfg["params"]
 
@@ -225,12 +278,21 @@ def run_part_b():
 
             trained_models[name] = model
 
-            # Evaluate using the exact same 5 held-out SUMO seeds (10042-10046) as Part A
-            metrics = evaluate_policy_metrics(
-                make_predict_fn(model),
-                algo_name=algo_tag,
-                seed=SEED,
-            )
+            # Reuse saved evaluation episodes when they exist so that historical
+            # results (and their exact SUMO build) are preserved, not overwritten.
+            episodes_csv = os.path.join(run_dir, f"episodes_seed_{SEED}.csv")
+            if os.path.exists(episodes_csv):
+                print(f"[REUSE] Using saved evaluation episodes: {episodes_csv}")
+                metrics = metrics_from_episode_csv(episodes_csv)
+                if train_time_min is None:
+                    prev = previous_times.get(name)
+                    train_time_min = None if prev is None or pd.isna(prev) else float(prev)
+            else:
+                metrics = evaluate_policy_metrics(
+                    make_predict_fn(model),
+                    algo_name=algo_tag,
+                    seed=SEED,
+                )
 
             results.append({
                 "model_name": name,
@@ -239,6 +301,8 @@ def run_part_b():
                 "learning_rate": params["learning_rate"],
                 "ent_coef": params["ent_coef"],
                 "train_time_min": train_time_min,
+                "requested_timesteps": TOTAL_TIMESTEPS,
+                "actual_timesteps": requested_vs_actual_steps(params["n_steps"]),
                 "mean_waiting_time": float(metrics["mean_waiting_time"]),
                 "eval_std_waiting_time": float(metrics["eval_std_waiting_time"]),
                 "mean_queue_length": float(metrics["mean_queue_length"]),
@@ -260,18 +324,27 @@ def run_part_b():
     # --------------------------------------------------------------------------
     # STEP 3: Hard Voting Ensemble Evaluation (Zero Additional Training Cost)
     # --------------------------------------------------------------------------
-    if len(trained_models) >= 2:
+    ensemble_models = {k: v for k, v in trained_models.items() if k in ENSEMBLE_MEMBERS}
+    if len(ensemble_models) >= 2:
         print("\n=== [Step 3/3] Evaluating Multi-Configuration Hard Voting Ensemble ===")
-        # Identify the best single model (lowest mean waiting time) to act as tie-breaker
-        best_single_name = min(results, key=lambda row: row["mean_waiting_time"])["model_name"]
+        # Tie-breaker = ensemble member with the lowest waiting time on the common
+        # evaluation seeds (cfg0 is excluded because it is not an ensemble member).
+        member_rows = [r for r in results if r["model_name"] in ensemble_models]
+        best_single_name = min(member_rows, key=lambda row: row["mean_waiting_time"])["model_name"]
         print(f"Best single controller (tie-breaker): {best_single_name}")
 
-        ensemble_fn = make_voting_ensemble_fn(trained_models, best_single_name)
-        ens_metrics = evaluate_policy_metrics(
-            ensemble_fn,
-            algo_name=os.path.join("PPO_PartB", "ensemble_hard_voting"),
-            seed=SEED,
-        )
+        ens_dir = get_results_dir(os.path.join("PPO_PartB", "ensemble_hard_voting"))
+        ens_csv = os.path.join(ens_dir, f"episodes_seed_{SEED}.csv")
+        if os.path.exists(ens_csv):
+            print(f"[REUSE] Using saved ensemble evaluation episodes: {ens_csv}")
+            ens_metrics = metrics_from_episode_csv(ens_csv)
+        else:
+            ensemble_fn = make_voting_ensemble_fn(ensemble_models, best_single_name)
+            ens_metrics = evaluate_policy_metrics(
+                ensemble_fn,
+                algo_name=os.path.join("PPO_PartB", "ensemble_hard_voting"),
+                seed=SEED,
+            )
 
         results.append({
             "model_name": "ppo_hard_voting_ensemble",
@@ -280,6 +353,8 @@ def run_part_b():
             "learning_rate": None,
             "ent_coef": None,
             "train_time_min": None,  # Inference-only combination; no separate training
+            "requested_timesteps": None,
+            "actual_timesteps": None,
             "mean_waiting_time": float(ens_metrics["mean_waiting_time"]),
             "eval_std_waiting_time": float(ens_metrics["eval_std_waiting_time"]),
             "mean_queue_length": float(ens_metrics["mean_queue_length"]),
@@ -313,4 +388,11 @@ def run_part_b():
 
 
 if __name__ == "__main__":
-    run_part_b()
+    parser = argparse.ArgumentParser(description="Run Part B PPO tuning and hard-voting ensemble.")
+    parser.add_argument(
+        "--include-cfg0",
+        action="store_true",
+        help="Also train/evaluate cfg0_nsteps720_batch64 (n_steps=720, batch_size=64) to isolate n_steps vs batch_size.",
+    )
+    args = parser.parse_args()
+    run_part_b(include_cfg0=args.include_cfg0)

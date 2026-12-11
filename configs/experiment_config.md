@@ -11,13 +11,14 @@ This file records the current Part A baseline configuration. If a run uses diffe
 | Gymnasium | 0.29.1 |
 | Stable-Baselines3 | 2.9.2 |
 | Training seed(s) | `SEEDS = [42]` |
-| Training budget | `TOTAL_TIMESTEPS = 102400` environment steps per RL algorithm |
+| Training budget | `TOTAL_TIMESTEPS = 102400` requested environment steps per RL algorithm (Part B `n_steps = 720` PPO runs complete 143 whole rollouts = `102,960` actual steps, +0.55%) |
 | Evaluation episodes | `N_EVAL_EPISODES = 5` |
-| Evaluation SUMO seeds for training seed 42 | 10042–10046 |
-| Discount factor | `GAMMA = 0.99` |
+| Common evaluation SUMO seeds for training seed 42 | 10042–10046 (shared across Part A shortlisting and Part B comparison/tie-breaker selection; not an untouched final test set) |
+| Independent final test SUMO seeds (Part B post-selection check) | 20042–20046 (via `evaluate_independent_seeds.py`, never used for training or selection) |
+| Discount factor | `GAMMA = 0.99` (effective horizon $\approx 1/(1-\gamma) = 100$ steps $\approx 500$ s) |
 | Simulation duration | 3600 seconds per episode |
 | `delta_time` | 5 seconds |
-| Yellow time | 3 seconds |
+| Yellow time | 3 seconds (explicit project setting; overrides SUMO-RL 1.4.5 default of 2 s) |
 | Minimum green | 5 seconds |
 | Reward function | `diff-waiting-time` |
 | System/per-agent info | Enabled |
