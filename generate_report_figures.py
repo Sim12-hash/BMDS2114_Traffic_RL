@@ -186,7 +186,7 @@ def fig5():
         ("mean_queue_length", "eval_std_queue_length", "Halted vehicles per incoming lane"),
         ("mean_throughput", None, "Arrived vehicles per episode (y-axis truncated)"),
     ]
-    fig, axes = plt.subplots(1, 3, figsize=(13, 4.2))
+    fig, axes = plt.subplots(1, 3, figsize=(14.5, 4.3))
     x = np.arange(len(order))
     width = 0.38
     for ax, (m, sd, label) in zip(axes, specs):

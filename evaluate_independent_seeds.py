@@ -139,12 +139,16 @@ def main():
         out_dir = EPISODE_DIRS[name]
         os.makedirs(out_dir, exist_ok=True)
         csv_path = os.path.join(out_dir, "episodes_test_20042_20046.csv")
-        print(f"=== Evaluating {name} on seeds {TEST_SEEDS} ===")
-        if name == "fixed_time_30s":
-            df = evaluate_fixed_time()
+        if os.path.exists(csv_path):
+            print(f"[REUSE] Loading saved independent test episodes for {name}: {csv_path}")
+            df = pd.read_csv(csv_path)
         else:
-            df = evaluate_on_test_seeds(fn, name)
-        df.to_csv(csv_path, index=False)
+            print(f"=== Evaluating {name} on seeds {TEST_SEEDS} ===")
+            if name == "fixed_time_30s":
+                df = evaluate_fixed_time()
+            else:
+                df = evaluate_on_test_seeds(fn, name)
+            df.to_csv(csv_path, index=False)
         row = summarize(df, name)
         rows.append(row)
         print(f"  wait={row['mean_waiting_time']:.4f}  queue={row['mean_queue_length']:.4f}  thr={row['mean_throughput']:.1f}")

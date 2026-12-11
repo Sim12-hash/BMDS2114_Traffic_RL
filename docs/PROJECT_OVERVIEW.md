@@ -160,24 +160,39 @@ Do not label a scenario as a rush-hour surge unless the SUMO route file actually
 
 ### 4.4 Actual PPO Part B experiments and current findings
 
-The implemented `tune_ppo_part_b.py` uses the Part A PPO default as a reference and trains two additional configurations:
+The implemented `tune_ppo_part_b.py` uses the Part A PPO default as a reference and trains three controlled configurations (forming a complete single-factor ablation chain when run with `--include-cfg0`), plus a zero-retraining 3-model hard-voting ensemble:
 
-| Configuration | n_steps | batch_size | learning_rate | ent_coef |
-|---|---:|---:|---:|---:|
-| Part A default PPO | 2048 | 64 | 3e-4 | 0.00 |
-| cfg1_nsteps720 | 720 | 90 | 3e-4 | 0.00 |
-| cfg2_nsteps720_ent001 | 720 | 90 | 3e-4 | 0.01 |
+| Configuration | n_steps | batch_size | learning_rate | ent_coef | Actual steps |
+|---|---:|---:|---:|---:|---:|
+| Part A default PPO | 2048 | 64 | 3e-4 | 0.00 | 102,400 |
+| cfg0_nsteps720_batch64 | 720 | 64 | 3e-4 | 0.00 | 102,960 |
+| cfg1_nsteps720 | 720 | 90 | 3e-4 | 0.00 | 102,960 |
+| cfg2_nsteps720_ent001 | 720 | 90 | 3e-4 | 0.01 | 102,960 |
 
-The script requests the shared 102,400-step training budget (`n_steps=720` completes 143 whole SB3 rollouts = `102,960` actual steps, +0.55% overshoot) and evaluates on the same five common evaluation SUMO seeds (`10042–10046`). Moving from Part A default to `cfg1` changes both `n_steps` and `batch_size`; only `cfg1` versus `cfg2` isolates `ent_coef` (an optional single-factor control `cfg0_nsteps720_batch64` can be run via `python tune_ppo_part_b.py --include-cfg0`). For post-selection generalization checks on unseen seeds (`20042–20046`), run `python evaluate_independent_seeds.py`. Report figures are generated reproducibly by `python generate_report_figures.py` into `docs/figures/`.
+The script requests the shared 102,400-step training budget (`n_steps=720` completes 143 whole SB3 rollouts = `102,960` actual steps, +0.55% overshoot). Comparing `Part A default -> cfg0` isolates `n_steps` (`2048 -> 720`), `cfg0 -> cfg1` isolates `batch_size` (`64 -> 90`), and `cfg1 -> cfg2` isolates `ent_coef` (`0.00 -> 0.01`). Controllers are evaluated both on the five common evaluation SUMO seeds (`10042–10046`) and on five untouched independent final test seeds (`20042–20046` via `evaluate_independent_seeds.py`). Report figures are generated reproducibly by `python generate_report_figures.py` into `docs/figures/`.
+
+**Common evaluation seeds (`10042–10046`):**
 
 | Configuration | Mean wait (s) | SD (s) | Mean queue (veh/lane) | Queue SD | Throughput |
 |---|---:|---:|---:|---:|---:|
 | Part A default PPO | 10.5017 | 0.1555 | 6.2589 | 0.0239 | 2736.6 |
+| cfg0_nsteps720_batch64 | 13.5004 | 0.0899 | 6.5402 | 0.0529 | 2905.8 |
 | cfg1_nsteps720 | 12.6705 | 0.1622 | 6.6154 | 0.0441 | 2862.4 |
 | cfg2_nsteps720_ent001 | 11.0932 | 0.1554 | 6.3259 | 0.0473 | 2728.6 |
-| Hard-voting ensemble | 10.3702 | 0.1713 | 6.2808 | 0.0362 | 2696.2 |
+| Hard-voting ensemble (Default+cfg1+cfg2) | 10.3702 | 0.1713 | 6.2808 | 0.0362 | 2696.2 |
 
-Neither single tuned configuration reduced mean waiting time relative to the Part A default. The ensemble had the lowest waiting-time mean by a small margin, but throughput was lower and mean queue was slightly higher than the default. This is a trade-off from one training seed and five evaluation scenarios, not proof of generalization or a robust universal improvement.
+**Independent final test seeds (`20042–20046`, untouched during selection):**
+
+| Configuration | Mean wait (s) | SD (s) | Mean queue (veh/lane) | Queue SD | Throughput |
+|---|---:|---:|---:|---:|---:|
+| Fixed-Time (30 s reference) | 28.0709 | 0.0433 | 7.3337 | 0.0087 | 2408.4 |
+| Part A default PPO | 10.4121 | 0.1614 | 6.2725 | 0.0361 | 2733.2 |
+| cfg0_nsteps720_batch64 | 13.3200 | 0.0869 | 6.4959 | 0.0219 | 2913.0 |
+| cfg1_nsteps720 | 12.6087 | 0.0786 | 6.6038 | 0.0416 | 2861.6 |
+| cfg2_nsteps720_ent001 | 10.9853 | 0.0936 | 6.3174 | 0.0374 | 2720.2 |
+| Hard-voting ensemble (Default+cfg1+cfg2) | 10.5059 | 0.1166 | 6.3246 | 0.0590 | 2698.4 |
+
+Shortening `n_steps` from 2,048 to 720 (`cfg0`) degraded waiting time by ~2.9–3.0 s while maximizing throughput; increasing `batch_size` to 90 (`cfg1`) and adding `ent_coef=0.01` (`cfg2`) partially recovered delay control, yet none surpassed Part A default PPO. Crucially, while the hard-voting ensemble edged out default PPO by 0.13 s (-1.25%) on common evaluation seeds `10042–10046`, on untouched independent test seeds `20042–20046` Part A default PPO (`10.4121 s`) outperformed the ensemble (`10.5059 s`) across waiting time, queue length, and throughput.
 
 ### 4.5 Consider further model combination and system efficiency
 
