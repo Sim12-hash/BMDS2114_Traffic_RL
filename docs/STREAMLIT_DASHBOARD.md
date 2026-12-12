@@ -76,10 +76,10 @@ The dashboard detects Fixed-Time, Q-Learning, DQN, A2C and PPO. It only displays
 
 ## Metric interpretation
 
-- Waiting time: time-averaged system mean waiting time returned by SUMO-RL.
-- Queue: time-averaged halted vehicles on controlled incoming lanes divided by the number of controlled incoming lanes; unit: vehicles per incoming lane.
-- Throughput: arrived vehicles per episode.
-- Reward: sum of `diff-waiting-time` rewards ($R_t = D_{t-1} - D_t$, where $D_t$ is total accumulated waiting time of all vehicles currently on incoming lanes divided by `100.0`); not a physical unit, and its undiscounted 720-step episode sum telescopes to the end-of-hour boundary snapshot $-D_{720}$.
+- Waiting time: arithmetic mean of `system_mean_waiting_time` across all 720 5-second decision steps (system snapshot average, not completed-trip average waiting time).
+- Queue: arithmetic mean across 720 decision steps of halted vehicles on controlled incoming lanes divided by 8 incoming lanes (`agents_total_stopped / 8`); unit: vehicles per incoming lane.
+- Throughput: arrived vehicles completing their trip before the `t = 3,600 s` episode cutoff (summed every 1-second SUMO simulation step via `getArrivedNumber()`; vehicles still inside the network at `t = 3,600 s` are not counted).
+- Reward: sum of `diff-waiting-time` rewards ($R_t = D_{t-1} - D_t$, where $D_t$ is total 1,000 s-window accumulated waiting time (`waiting_time_memory = 1000` s default) of all vehicles currently on incoming lanes divided by `100.0`); not a physical unit, and its undiscounted 720-step episode sum telescopes to the end-of-hour boundary snapshot $-D_{720}$.
 - Evaluation SD: variation across five evaluation episodes for one training seed, not across independent training runs.
 - Fixed-Time has no training curve because it does not train.
 

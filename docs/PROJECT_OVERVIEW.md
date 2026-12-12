@@ -69,7 +69,7 @@ The Fixed-Time controller does not learn from rewards. The four RL methods do. T
 
 | Controller | Role | Main idea |
 |---|---|---|
-| Fixed-Time | Non-learning baseline | Uses a pre-defined traffic-light schedule. |
+| Fixed-Time | Non-learning baseline | Uncalibrated 30-second-per-phase Fixed-Time schedule (four-phase 120-second cycle: 3 s yellow + 27 s effective green per phase). |
 | Tabular Q-Learning | RL candidate 1 | Learns action values in a discrete state table. |
 | DQN | RL candidate 2 | Uses a neural network to estimate action values. |
 | A2C | RL candidate 3 | Uses an Actor-Critic policy-learning approach. |
@@ -100,7 +100,8 @@ The current shared Part A configuration is:
 | Evaluation SUMO seeds | 10042–10046 |
 | Episode duration | 3,600 simulated seconds |
 | SUMO-RL decision interval | 5 seconds |
-| Reward function | `diff-waiting-time` |
+| SUMO waiting-time memory | 1,000 seconds (`sumo-rl` 1.4.5 default) |
+| Reward function | `diff-waiting-time` ($R_t = D_{t-1} - D_t$, 1,000 s window sum / 100) |
 
 **Recorded SUMO-version limitation:** The SUMO executable version was not pinned as a shared dependency for every run. The current DQN run record reports SUMO 1.29.0, while the PPO run record reports SUMO 1.28.0. The Fixed-Time, Q-Learning and A2C run records do not capture their SUMO executable version. Do not describe all five results as having used one identical SUMO version. The network, route file, episode duration, decision timing, evaluation seeds and metric definitions are aligned in the shared experiment setup, but the unstandardized simulator version remains a limitation when interpreting cross-algorithm differences.
 
@@ -110,10 +111,10 @@ Fixed-Time has no training phase; seed 42 is only used as its evaluation configu
 
 | Metric | Preferred direction | What it tells us |
 |---|---|---|
-| Time-averaged system mean waiting time | Lower | How much waiting accumulates in the simulated system. |
-| Time-averaged halted vehicles per controlled incoming lane (queue metric) | Lower | How much traffic is queued at the intersection. |
-| Arrived vehicles per episode (throughput) | Higher | How many vehicles complete their trips within the same simulation horizon. |
-| Mean episode reward | Interpret with reward definition | How the controller performs under the environment's reward function; it is not a physical unit. |
+| Time-averaged system mean waiting time | Lower | Mean of `system_mean_waiting_time` across 720 5-second decision steps (system snapshot average, not completed-trip delay). |
+| Time-averaged halted vehicles per controlled incoming lane (queue metric) | Lower | Mean across 720 decision steps of total halted vehicles divided by 8 controlled incoming lanes. |
+| Arrived vehicles per episode (throughput) | Higher | Vehicles completing their trip before the `t = 3,600 s` episode cutoff (vehicles still in the network at `3,600 s` are excluded). |
+| Mean episode reward | Interpret with reward definition | Sum of 720 `diff-waiting-time` rewards (undiscounted sum telescopes to $-D_{720}$); not a physical unit. |
 | Runtime / training cost (additional analysis) | Lower, where practical | Computational cost and feasibility. |
 
 We should not declare a winner using only one metric. For example, a controller may reduce waiting time but create a larger queue or require substantially more training time. The team should consider the overall trade-off and explain why the selected approach is promising.

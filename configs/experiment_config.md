@@ -18,9 +18,11 @@ This file records the current Part A baseline configuration. If a run uses diffe
 | Discount factor | `GAMMA = 0.99` (effective horizon $\approx 1/(1-\gamma) = 100$ steps $\approx 500$ s) |
 | Simulation duration | 3600 seconds per episode (720 decision steps at `delta_time = 5` s) |
 | `delta_time` | 5 seconds |
-| Yellow time | 3 seconds (explicit project setting; overrides SUMO-RL 1.4.5 default of 2 s) |
+| Yellow time | 3 seconds (explicit project setting; overrides SUMO-RL 1.4.5 default of 2 s; inserted only when switching to a different green phase) |
 | Minimum green | 5 seconds (`TrafficSignal.set_next_phase()` ignores switch requests while `time_since_last_phase_change < yellow_time + min_green = 8` s, so any phase switch spans at least two 5 s steps = 10 s: 3 s yellow + 7 s effective green) |
-| Reward function | `diff-waiting-time`: $R_t = D_{t-1} - D_t$, where $D_t = \frac{1}{100}\sum_{\ell}\sum_{v \in \text{Vehicles}(\ell)} W_{\text{acc}}(v, \ell)$ sums accumulated waiting times of all vehicles currently on incoming lanes divided by `100.0` (note: undiscounted 720-step episode return telescopes to $-D_{720}$) |
+| Waiting-time memory | `waiting_time_memory = 1000` seconds (SUMO-RL 1.4.5 default; not overridden in `shared_env.py`, so SUMO's `getAccumulatedWaitingTime` sums vehicle waiting time within a 1,000 s sliding window) |
+| Reward function | `diff-waiting-time`: $R_t = D_{t-1} - D_t$, where $D_t = \frac{1}{100}\sum_{\ell}\sum_{v \in \text{Vehicles}(\ell)} W_{\text{acc},1000}(v, \ell)$ sums 1,000 s-window accumulated waiting times of all vehicles currently on incoming lanes divided by `100.0` (note: undiscounted 720-step episode return telescopes to $-D_{720}$) |
+| Compute device | `device = "auto"` (Stable-Baselines3 default; not explicitly pinned to `"cpu"` in training scripts) |
 | System/per-agent info | Enabled |
 
 ## SUMO executable version and provenance limitation
@@ -76,10 +78,10 @@ All algorithms must use the same evaluation seeds, simulation network, route fil
 
 The evaluation reports:
 
-- Episode reward
-- Time-averaged system mean waiting time
-- Average halted vehicles per controlled incoming lane
-- Arrived vehicles per episode (throughput)
+- Episode reward: undiscounted sum of 720 `diff-waiting-time` step rewards ($\sum_{t=1}^{720} R_t = -D_{720}$, end-of-episode boundary snapshot).
+- Time-averaged system mean waiting time: arithmetic mean of `info["system_mean_waiting_time"]` across the 720 5-second decision steps (not completed-trip average delay).
+- Average halted vehicles per controlled incoming lane: arithmetic mean across 720 decision steps of `info["agents_total_stopped"] / 8`.
+- Arrived vehicles per episode (throughput): cumulative count of `sumo.simulation.getArrivedNumber()` across all 3,600 1-second SUMO simulation steps; vehicles still in the network at the `t = 3,600 s` episode cutoff are excluded (which is why throughput ~2,409–2,913 is below the 3,200 veh/h inflow rate).
 
 Throughput is accumulated from SUMO's arrived-vehicle count after each actual simulation step. Do not substitute a missing metric with zero.
 

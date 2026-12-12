@@ -170,11 +170,11 @@ def fig4():
 
 # --------------------------------------------------------------------------- fig5
 LABELS = {
-    "part_a_default": "Default\n(2048/64/0.00)",
-    "cfg0_nsteps720_batch64": "cfg0\n(720/64/0.00)",
-    "cfg1_nsteps720": "cfg1\n(720/90/0.00)",
-    "cfg2_nsteps720_ent001": "cfg2\n(720/90/0.01)",
-    "ppo_hard_voting_ensemble": "Hard-voting\nensemble",
+    "part_a_default": "Default",
+    "cfg0_nsteps720_batch64": "cfg0",
+    "cfg1_nsteps720": "cfg1",
+    "cfg2_nsteps720_ent001": "cfg2",
+    "ppo_hard_voting_ensemble": "Ensemble",
 }
 
 
@@ -214,7 +214,7 @@ def fig5():
             if not np.isnan(tv):
                 ax.text(xi, tv - te - span * 0.045, fmt.format(tv), ha="center", va="top", fontsize=7, color="#d96b1f")
         ax.set_xticks(x)
-        ax.set_xticklabels([LABELS[o] for o in order], fontsize=7.5)
+        ax.set_xticklabels([LABELS[o] for o in order], fontsize=9)
         ax.set_ylabel(label)
         ax.set_xlim(-0.55, len(order) - 0.45)
         hi_cap = max([cv + ce for cv, ce in zip(c_vals, c_errs)] + [tv + te for tv, te in zip(t_vals, t_errs) if not np.isnan(tv)])
@@ -224,7 +224,12 @@ def fig5():
     axes[0].set_title("(a) Waiting time")
     axes[1].set_title("(b) Queue length")
     axes[2].set_title("(c) Throughput")
-    fig.suptitle("Part B: PPO single-factor ablation and ensemble (point-interval plot; error bars: SD over 5 episodes)", y=1.03)
+    fig.suptitle(
+        "Part B: PPO single-factor comparison and ensemble (point-and-error-bar plot; SD over 5 episodes)\n"
+        "Default (2048/64/0.00) | cfg0 (720/64/0.00) | cfg1 (720/90/0.00) | cfg2 (720/90/0.01) | Ensemble (Default+cfg1+cfg2)",
+        y=1.05,
+        fontsize=10,
+    )
     fig.tight_layout()
     save(fig, "fig5_part_b_comparison.png")
 
