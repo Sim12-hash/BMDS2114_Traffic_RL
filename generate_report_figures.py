@@ -132,7 +132,7 @@ def fig3():
         ax.set_xlabel("Cumulative environment steps")
     for ax in axes[:, 0]:
         ax.set_ylabel("Episode reward (diff-waiting-time)")
-    fig.suptitle("Training curves (one training seed, 102,400 steps)", y=1.0)
+    fig.suptitle("Part A training curves (Seed 42; 142 completed 720-step episodes = 102,240 of 102,400 steps)", y=1.0)
     fig.tight_layout()
     save(fig, "fig3_training_curves.png")
 
@@ -144,31 +144,33 @@ def fig4():
         s = pd.read_csv(os.path.join(folder, "summary.csv")).iloc[0]
         rows.append((name, s))
     names = [r[0] for r in rows]
-    fig, axes = plt.subplots(1, 3, figsize=(12, 3.8))
+    fig, axes = plt.subplots(1, 3, figsize=(12.5, 4.0))
     specs = [
-        ("mean_waiting_time", "eval_std_waiting_time", "Mean waiting time (s)"),
-        ("mean_queue_length", "eval_std_queue_length", "Halted vehicles per incoming lane"),
-        ("mean_throughput", None, "Arrived vehicles per episode (y-axis truncated)"),
+        ("mean_waiting_time", "eval_std_waiting_time", "Mean waiting time (s)", "{:.2f}"),
+        ("mean_queue_length", "eval_std_queue_length", "Halted vehicles per incoming lane", "{:.2f}"),
+        ("mean_throughput", None, "Arrived vehicles per episode", "{:.0f}"),
     ]
-    for ax, (m, sd, label) in zip(axes, specs):
-        vals = [r[1][m] for r in rows]
-        err = [r[1][sd] for r in rows] if sd else None
-        ax.bar(names, vals, yerr=err, capsize=3, color=[COLORS[n] for n in names])
+    for ax, (m, sd, label, fmt) in zip(axes, specs):
+        vals = [float(r[1][m]) for r in rows]
+        err = [float(r[1][sd]) for r in rows] if sd else None
+        bars = ax.bar(names, vals, yerr=err, capsize=3, color=[COLORS[n] for n in names])
         ax.set_ylabel(label)
-        ax.tick_params(axis="x", rotation=30)
-        if m == "mean_throughput":
-            ax.set_ylim(min(vals) * 0.9, max(vals) * 1.03)
+        ax.tick_params(axis="x", rotation=28)
+        ax.set_ylim(0, max(vals) * 1.16)
+        for b, v in zip(bars, vals):
+            ax.text(b.get_x() + b.get_width() / 2, v + max(vals) * 0.025, fmt.format(v),
+                    ha="center", va="bottom", fontsize=8)
     axes[0].set_title("(a) Waiting time")
     axes[1].set_title("(b) Queue length")
     axes[2].set_title("(c) Throughput")
-    fig.suptitle("Part A comparison on common evaluation seeds 10042-10046 (error bars: SD over 5 episodes)", y=1.03)
+    fig.suptitle("Part A comparison on common evaluation seeds 10042-10046 (zero-baseline; error bars: SD over 5 episodes)", y=1.03)
     fig.tight_layout()
     save(fig, "fig4_part_a_comparison.png")
 
 
 # --------------------------------------------------------------------------- fig5
 LABELS = {
-    "part_a_default": "Part A default\n(2048/64/0.00)",
+    "part_a_default": "Default\n(2048/64/0.00)",
     "cfg0_nsteps720_batch64": "cfg0\n(720/64/0.00)",
     "cfg1_nsteps720": "cfg1\n(720/90/0.00)",
     "cfg2_nsteps720_ent001": "cfg2\n(720/90/0.01)",
@@ -182,32 +184,47 @@ def fig5():
     test = pd.read_csv(test_path).set_index("model_name") if os.path.exists(test_path) else None
     order = [m for m in LABELS if m in common.index]
     specs = [
-        ("mean_waiting_time", "eval_std_waiting_time", "Mean waiting time (s)"),
-        ("mean_queue_length", "eval_std_queue_length", "Halted vehicles per incoming lane"),
-        ("mean_throughput", None, "Arrived vehicles per episode (y-axis truncated)"),
+        ("mean_waiting_time", "eval_std_waiting_time", "Mean waiting time (s)", "{:.2f}"),
+        ("mean_queue_length", "eval_std_queue_length", "Halted vehicles per incoming lane", "{:.2f}"),
+        ("mean_throughput", None, "Arrived vehicles per episode", "{:.0f}"),
     ]
     fig, axes = plt.subplots(1, 3, figsize=(14.5, 4.3))
     x = np.arange(len(order))
-    width = 0.38
-    for ax, (m, sd, label) in zip(axes, specs):
-        c_vals = [common.loc[o, m] for o in order]
-        c_err = [common.loc[o, sd] for o in order] if sd else None
-        ax.bar(x - width / 2, c_vals, width, yerr=c_err, capsize=3, color="#4c72b0", label="Common eval seeds 10042-10046")
+    offset = 0.16
+    for ax, (m, sd, label, fmt) in zip(axes, specs):
+        c_vals = [float(common.loc[o, m]) for o in order]
+        c_err = [float(common.loc[o, sd]) for o in order] if sd else None
+        ax.errorbar(x - offset, c_vals, yerr=c_err, fmt="o", ms=6, capsize=3.5, lw=1.4,
+                    color="#1f5aa6", label="Common eval seeds 10042-10046")
+        if "part_a_default" in common.index:
+            ax.axhline(float(common.loc["part_a_default", m]), color="#1f5aa6", ls="--", lw=0.8, alpha=0.45)
+        t_vals = []
         if test is not None:
-            t_vals = [test.loc[o, m] if o in test.index else np.nan for o in order]
-            t_err = [test.loc[o, sd] if o in test.index else 0 for o in order] if sd else None
-            ax.bar(x + width / 2, t_vals, width, yerr=t_err, capsize=3, color="#dd8452", label="Independent test seeds 20042-20046")
+            t_vals = [float(test.loc[o, m]) if o in test.index else np.nan for o in order]
+            t_err = [float(test.loc[o, sd]) if o in test.index else 0.0 for o in order] if sd else None
+            ax.errorbar(x + offset, t_vals, yerr=t_err, fmt="s", ms=6, capsize=3.5, lw=1.4,
+                        color="#d96b1f", label="Independent test seeds 20042-20046")
+        allv = [v for v in c_vals + t_vals if not np.isnan(v)]
+        span = max(max(allv) - min(allv), 1e-6)
+        c_errs = c_err if c_err is not None else [0.0] * len(c_vals)
+        t_errs = (t_err if (test is not None and t_err is not None) else [0.0] * len(t_vals))
+        for xi, cv, ce in zip(x - offset, c_vals, c_errs):
+            ax.text(xi, cv + ce + span * 0.035, fmt.format(cv), ha="center", va="bottom", fontsize=7, color="#1f5aa6")
+        for xi, tv, te in zip(x + offset, t_vals, t_errs):
+            if not np.isnan(tv):
+                ax.text(xi, tv - te - span * 0.045, fmt.format(tv), ha="center", va="top", fontsize=7, color="#d96b1f")
         ax.set_xticks(x)
-        ax.set_xticklabels([LABELS[o] for o in order], fontsize=7)
+        ax.set_xticklabels([LABELS[o] for o in order], fontsize=7.5)
         ax.set_ylabel(label)
-        allv = [v for v in c_vals + (t_vals if test is not None else []) if not np.isnan(v)]
-        lo, hi = min(allv), max(allv)
-        ax.set_ylim(lo - (hi - lo) * 0.6 - 1e-9, hi + (hi - lo) * 0.35 + 1e-9)
-    axes[0].legend(fontsize=7, loc="upper left")
+        ax.set_xlim(-0.55, len(order) - 0.45)
+        hi_cap = max([cv + ce for cv, ce in zip(c_vals, c_errs)] + [tv + te for tv, te in zip(t_vals, t_errs) if not np.isnan(tv)])
+        lo_cap = min([cv - ce for cv, ce in zip(c_vals, c_errs)] + [tv - te for tv, te in zip(t_vals, t_errs) if not np.isnan(tv)])
+        ax.set_ylim(lo_cap - span * 0.24, hi_cap + span * 0.24)
+    axes[0].legend(fontsize=7.5, loc="upper right")
     axes[0].set_title("(a) Waiting time")
     axes[1].set_title("(b) Queue length")
     axes[2].set_title("(c) Throughput")
-    fig.suptitle("Part B: PPO ablation and ensemble (labels = n_steps / batch_size / ent_coef; y-axes truncated)", y=1.03)
+    fig.suptitle("Part B: PPO single-factor ablation and ensemble (point-interval plot; error bars: SD over 5 episodes)", y=1.03)
     fig.tight_layout()
     save(fig, "fig5_part_b_comparison.png")
 

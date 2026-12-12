@@ -159,7 +159,7 @@ with comparison_tab:
     st.subheader("Part A operational metric comparison")
     st.caption("Lower waiting time and queue are generally preferable; higher throughput is preferable when demand and episode duration are identical.")
     metric_choice = st.selectbox("Metric to compare", list(METRIC_COLUMNS.keys()), key="comparison_metric")
-    value_col, _ = METRIC_COLUMNS[metric_choice]
+    value_col = metric_choice
     if value_col not in comparison.columns or comparison[value_col].notna().sum() == 0:
         st.info("This metric is not available in the uploaded summary files.")
     else:
@@ -239,8 +239,8 @@ with simulation_tab:
     st.subheader("SUMO simulation demonstration")
     st.caption("Display an authentic SUMO-GUI recording, GIF, or screenshot. This page does not launch or control SUMO.")
     uploaded_media = st.file_uploader(
-        "Upload a SUMO screen recording (MP4/MOV) or screenshot (PNG/JPG)",
-        type=["mp4", "mov", "m4v", "png", "jpg", "jpeg"],
+        "Upload a SUMO screen recording (MP4/MOV/M4V/GIF) or screenshot (PNG/JPG)",
+        type=["mp4", "mov", "m4v", "gif", "png", "jpg", "jpeg"],
         key="sumo_demo_upload",
     )
     if uploaded_media is not None:

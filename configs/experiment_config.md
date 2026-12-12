@@ -14,13 +14,13 @@ This file records the current Part A baseline configuration. If a run uses diffe
 | Training budget | `TOTAL_TIMESTEPS = 102400` requested environment steps per RL algorithm (Part B `n_steps = 720` PPO runs complete 143 whole rollouts = `102,960` actual steps, +0.55%) |
 | Evaluation episodes | `N_EVAL_EPISODES = 5` |
 | Common evaluation SUMO seeds for training seed 42 | 10042–10046 (shared across Part A shortlisting and Part B comparison/tie-breaker selection; not an untouched final test set) |
-| Independent final test SUMO seeds (Part B post-selection check) | 20042–20046 (via `evaluate_independent_seeds.py`, never used for training or selection) |
+| Independent final test SUMO seeds (Part B post-selection check) | 20042–20046 (via `evaluate_independent_seeds.py`, never used for training or selection; evaluates post-selection consistency under the same constant 1:3 asymmetric route-flow profile, not out-of-distribution demand generalization) |
 | Discount factor | `GAMMA = 0.99` (effective horizon $\approx 1/(1-\gamma) = 100$ steps $\approx 500$ s) |
-| Simulation duration | 3600 seconds per episode |
+| Simulation duration | 3600 seconds per episode (720 decision steps at `delta_time = 5` s) |
 | `delta_time` | 5 seconds |
 | Yellow time | 3 seconds (explicit project setting; overrides SUMO-RL 1.4.5 default of 2 s) |
-| Minimum green | 5 seconds |
-| Reward function | `diff-waiting-time` |
+| Minimum green | 5 seconds (`TrafficSignal.set_next_phase()` ignores switch requests while `time_since_last_phase_change < yellow_time + min_green = 8` s, so any phase switch spans at least two 5 s steps = 10 s: 3 s yellow + 7 s effective green) |
+| Reward function | `diff-waiting-time`: $R_t = D_{t-1} - D_t$, where $D_t = \frac{1}{100}\sum_{\ell}\sum_{v \in \text{Vehicles}(\ell)} W_{\text{acc}}(v, \ell)$ sums accumulated waiting times of all vehicles currently on incoming lanes divided by `100.0` (note: undiscounted 720-step episode return telescopes to $-D_{720}$) |
 | System/per-agent info | Enabled |
 
 ## SUMO executable version and provenance limitation
@@ -38,7 +38,7 @@ Therefore, the five experiments share the network, route file, episode duration,
 ### Fixed-Time Baseline
 
 - No model training is performed.
-- The controller cycles through phases using a fixed action schedule.
+- The controller cycles through phases using an uncalibrated symmetric `30 s × 4` schedule (`3 s yellow + 27 s effective green` per phase in `120 s` cycle; contrast with `single-intersection.net.xml`'s native `33 s` through/right and `6 s` left-turn program).
 - Seed 42 identifies the evaluation configuration; it is not a training seed.
 - Results are evaluated over the same five SUMO evaluation seeds as the learning algorithms.
 
@@ -47,9 +47,9 @@ Therefore, the five experiments share the network, route file, episode duration,
 - Custom tabular implementation; it does not use Stable-Baselines3.
 - Learning rate: `alpha = 0.1`.
 - Discount factor: `GAMMA = 0.99`.
-- Epsilon-greedy exploration decreases linearly from 1.00 to 0.05 over the first half of the training budget, then remains at 0.05.
-- State representation: active phase, minimum-green flag and eight discretized lane-queue features.
-- The current training budget is 102,400 environment steps.
+- Epsilon-greedy exploration decreases linearly from 1.00 to 0.05 over the first half of the training budget (`51,200` steps), then remains at 0.05.
+- State representation: active phase (`4`), minimum-green flag (`2`) and eight incoming-lane queue densities discretized via `np.digitize(q, bins=[0.2, 0.5])` into `3` levels (`4 × 2 × 3^8 = 52,488` theoretical states; `3,678` states visited = `7.01%` coverage in `results/Q_Learning/q_table_seed_42.csv`).
+- The current training budget is 102,400 environment steps (142 completed 720-step episodes = `102,240` steps plus an incomplete 160-step 143rd episode).
 
 ### DQN, A2C and PPO
 
@@ -102,4 +102,4 @@ Each algorithm folder should contain an `experiment_config.md` copied from the t
 
 ## Traffic-demand horizon check
 
-The configured route file is `nets/2way-single-intersection/single-intersection-gen.rou.xml`. Its first flow block has `begin=0` and `end=100000` seconds; the next block does not begin until 100000 seconds. The evaluation episode lasts 3600 seconds. Consequently, the current one-hour evaluation sees only the first block. Demand is asymmetric because route-specific `vehsPerHour` values differ, but flow rates do not change within the evaluated hour. Do not describe this as a Gaussian rush-hour curve or as an observed within-episode surge. If this project later uses a different route file or time horizon, update the run record and rerun the affected experiments.
+The configured route file is `nets/2way-single-intersection/single-intersection-gen.rou.xml`. Its first flow block has `begin=0` and `end=100000` seconds; the next block does not begin until 100000 seconds. The evaluation episode lasts 3600 seconds. Consequently, the current one-hour evaluation sees only the first block. Demand is asymmetric because deterministic `vehsPerHour` flow rates differ (`800 veh/h` North–South vs. `2,400 veh/h` East–West, 1:3 ratio, with fixed turning splits), while cross-seed stochasticity comes from SUMO's seed-controlled microscopic car-following imperfections and insertion dynamics rather than Poisson route generation. Flow rates do not change within the evaluated hour; do not describe this as a Gaussian rush-hour curve or as an observed within-episode surge. If this project later uses a different route file or time horizon, update the run record and rerun the affected experiments.

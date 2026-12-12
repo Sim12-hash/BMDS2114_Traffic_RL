@@ -43,14 +43,14 @@ The dashboard uses the same project dependency file plus Streamlit. SUMO itself 
 - **Overview:** selected algorithm's main metrics and a file-presence checklist.
 - **Algorithm comparison:** compare Part A algorithms that have readable summary CSVs.
 - **Part B optimization:** inspect PPO hyperparameter tuning (`results/PPO_PartB/part_b_summary.csv` on common evaluation seeds 10042–10046, including requested vs actual rollout steps) and independent final test results (`results/PPO_PartB/independent_test_summary_20042_20046.csv` on unseen seeds 20042–20046).
-- **Training analysis:** plot episode reward and a 10-episode moving average from SB3 Monitor logs or the Q-Learning training log. Incomplete Q-Learning episodes are excluded.
+- **Training analysis:** plot episode reward and a 10-episode moving average from SB3 Monitor logs or the Q-Learning training log. Under the 102,400-step budget, all four Part A RL algorithms complete 142 full 720-step episodes (`102,240` logged steps), while the incomplete 160-step 143rd episode is excluded across both SB3 Monitor logs and Q-Learning.
 - **Episode details:** inspect evaluation episodes and download the selected CSV.
 - **SUMO simulation:** upload an authentic SUMO screen recording/screenshot, or automatically display a media file placed in `assets/`.
 - **Metric notes:** explains metric units and limitations.
 
 ## SUMO media
 
-The SUMO simulation page accepts MP4/MOV/M4V recordings and PNG/JPG screenshots. It also automatically looks for:
+The SUMO simulation page accepts MP4/MOV/M4V recordings, GIF animations, and PNG/JPG screenshots (verified runtime screenshot saved at `docs/figures/fig6_streamlit_dashboard.png`). It also automatically looks for:
 
 - `assets/sumo_demo.mp4`
 - `assets/sumo_demo.gif`
@@ -79,7 +79,7 @@ The dashboard detects Fixed-Time, Q-Learning, DQN, A2C and PPO. It only displays
 - Waiting time: time-averaged system mean waiting time returned by SUMO-RL.
 - Queue: time-averaged halted vehicles on controlled incoming lanes divided by the number of controlled incoming lanes; unit: vehicles per incoming lane.
 - Throughput: arrived vehicles per episode.
-- Reward: sum of `diff-waiting-time` rewards; not a physical unit.
+- Reward: sum of `diff-waiting-time` rewards ($R_t = D_{t-1} - D_t$, where $D_t$ is total accumulated waiting time of all vehicles currently on incoming lanes divided by `100.0`); not a physical unit, and its undiscounted 720-step episode sum telescopes to the end-of-hour boundary snapshot $-D_{720}$.
 - Evaluation SD: variation across five evaluation episodes for one training seed, not across independent training runs.
 - Fixed-Time has no training curve because it does not train.
 
