@@ -1,15 +1,21 @@
+"""
+train_a2c.py - Advantage Actor-Critic (A2C) Part A baseline for SUMO traffic control.
+
+Trains unmodified Stable-Baselines3 2.9.2 MlpPolicy A2C on the shared 102,400-step
+budget (Seed 42), exports Monitor logs and trained weights, and evaluates across
+the five common evaluation SUMO seeds (10042-10046).
+"""
+
+import os
 import pandas as pd
 from stable_baselines3 import A2C
-from shared_env import SEEDS, TOTAL_TIMESTEPS, GAMMA, set_global_seed, make_sumo_env, evaluate_policy_metrics
+from stable_baselines3.common.monitor import Monitor
+from shared_env import (
+    SEEDS, TOTAL_TIMESTEPS, set_global_seed,
+    make_sumo_env, evaluate_policy_metrics, print_final_summary, get_results_dir
+)
 
-QUICK_TEST = False
-
-if QUICK_TEST:
-    SEEDS = [42]
-    TOTAL_TIMESTEPS = 20_000
-    ALGO_NAME = "A2C_quick_test8"
-else:
-    ALGO_NAME = "A2C"
+ALGO_NAME = "A2C"
 
 
 def train_and_evaluate():
@@ -18,23 +24,28 @@ def train_and_evaluate():
     for seed in SEEDS:
         print(f"\n--- Training {ALGO_NAME} | Seed {seed} ({TOTAL_TIMESTEPS} steps) ---")
         set_global_seed(seed)
+        results_dir = get_results_dir(ALGO_NAME)
         train_env = make_sumo_env(algo_name=ALGO_NAME, seed=seed, is_eval=False)
-
-        # Build synchronous Advantage Actor-Critic (A2C) model
-        model = A2C(
-            policy="MlpPolicy",
-            env=train_env,
-            learning_rate=7e-4,
-            n_steps=5,
-            gamma=GAMMA,                # Locked to 0.99
-            ent_coef=0.001,              # Encourages healthy action exploration
-            seed=seed,                  # Explicitly pass seed to SB3
-            verbose=1
+        train_env = Monitor(
+            train_env,
+            filename=os.path.join(results_dir, f"training_log_seed_{seed}")
         )
 
-        model.learn(total_timesteps=TOTAL_TIMESTEPS)
-        model.save(f"results/model_{ALGO_NAME}_seed_{seed}")
-        train_env.close()
+        # Part A baseline: use the unmodified Stable-Baselines3 2.9.2
+        # A2C defaults. Only seed is supplied for reproducibility.
+        try:
+            model = A2C(
+                policy="MlpPolicy",
+                env=train_env,
+                seed=seed,
+                verbose=0
+            )
+
+            model.learn(total_timesteps=TOTAL_TIMESTEPS)
+            model.save(os.path.join(results_dir, f"trained_model_seed_{seed}"))
+        finally:
+            # Always close SUMO TraCI subprocess cleanly even if interrupted
+            train_env.close()
 
         # Deterministic policy for evaluation
         def a2c_predict(raw_obs):
@@ -45,11 +56,9 @@ def train_and_evaluate():
         print(f"Seed {seed} Eval -> Wait Time: {metrics['mean_waiting_time']:.2f}s | Queue: {metrics['mean_queue_length']:.2f}")
         all_seed_results.append(metrics)
     df = pd.DataFrame(all_seed_results)
-    df.to_csv(f"results/summary_{ALGO_NAME}.csv", index=False)
+    df.to_csv(os.path.join(get_results_dir(ALGO_NAME), "summary.csv"), index=False)
         
-    print(f"\n=== {ALGO_NAME} FINAL (3-Seed Mean ± Std) ===")
-    print(f"Waiting Time: {df['mean_waiting_time'].mean():.2f} ± {df['mean_waiting_time'].std():.2f} s")
-    print(f"Queue Length: {df['mean_queue_length'].mean():.2f} ± {df['mean_queue_length'].std():.2f} vehicles")
+    print_final_summary(df, ALGO_NAME)
 
 
 if __name__ == "__main__":

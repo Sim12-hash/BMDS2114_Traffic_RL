@@ -1,17 +1,39 @@
+"""
+train_qlearning.py - Tabular Q-Learning agent for single-intersection traffic control.
+
+Implements epsilon-greedy exploration (1.0 -> 0.05 over 51,200 steps), non-uniform
+queue discretization via np.digitize([0.2, 0.5]) over active phase, min-green flag,
+and 8 incoming-lane queue ratios (52,488 discrete states), truncation-aware TD(0)
+bootstrapping, and standardized 5-episode evaluation with clean SUMO teardown.
+"""
+
 from collections import defaultdict
+import os
+import pickle
 import numpy as np
 import pandas as pd
-from shared_env import SEEDS, TOTAL_TIMESTEPS, GAMMA, set_global_seed, make_sumo_env, evaluate_policy_metrics
+
+from shared_env import (
+    SEEDS,
+    TOTAL_TIMESTEPS,
+    GAMMA,
+    set_global_seed,
+    make_sumo_env,
+    evaluate_policy_metrics,
+    print_final_summary,
+    get_results_dir,
+)
 
 ALGO_NAME = "Tabular_QLearning"
 
 
 def discretize_state(obs: np.ndarray) -> tuple:
     """
-    Convert the 21-D continuous observation into discrete bins for the Q-table.
-    - obs[0:4]  : Active green phase (0, 1, 2, or 3)
-    - obs[4]    : Min-green elapsed flag (0 or 1)
-    - obs[13:21]: Queue ratios across 8 lanes binned into 3 levels (Low=0, Med=1, High=2)
+    Build the reduced tabular state representation.
+
+    Uses 4 phase bits, 1 minimum-green flag, and 8 lane queue ratios.
+    The eight lane-density features are intentionally excluded to keep
+    the Q-table manageable.
     """
     active_phase = int(np.argmax(obs[:4]))
     min_green_flag = int(round(obs[4]))
@@ -23,60 +45,135 @@ def train_and_evaluate():
     all_seed_results = []
 
     for seed in SEEDS:
-        print(f"\n--- Training {ALGO_NAME} | Seed {seed} ({TOTAL_TIMESTEPS} steps) ---")
+        print(
+            f"\n--- Training {ALGO_NAME} | Seed {seed} "
+            f"({TOTAL_TIMESTEPS} steps) ---"
+        )
         set_global_seed(seed)
-        train_env = make_sumo_env(algo_name=ALGO_NAME, seed=seed, is_eval=False)
+        results_dir = get_results_dir(ALGO_NAME)
+        train_env = make_sumo_env(
+            algo_name=ALGO_NAME,
+            seed=seed,
+            is_eval=False
+        )
 
-        # Initialize Q-table with 0.0 for all 4 discrete actions
         q_table = defaultdict(lambda: np.zeros(4, dtype=np.float32))
-        alpha = 0.1          # Learning rate
-        epsilon_start = 1.0  # Initial exploration rate
-        epsilon_end = 0.05   # Final exploration rate
+        training_records = []
+        episode_index = 1
+        episode_reward = 0.0
+        episode_length = 0
+        alpha = 0.1
+        epsilon_start = 1.0
+        epsilon_end = 0.05
 
         obs, _ = train_env.reset(seed=seed)
         state = discretize_state(obs)
 
-        for step in range(TOTAL_TIMESTEPS):
-            # Linear epsilon decay matching DQN schedule
-            progress = min(1.0, step / (TOTAL_TIMESTEPS * 0.5))
-            epsilon = epsilon_start + progress * (epsilon_end - epsilon_start)
+        try:
+            for step in range(TOTAL_TIMESTEPS):
+                progress = min(
+                    1.0,
+                    step / (TOTAL_TIMESTEPS * 0.5)
+                )
+                epsilon = (
+                    epsilon_start
+                    + progress * (epsilon_end - epsilon_start)
+                )
 
-            # Epsilon-greedy action selection
-            if np.random.rand() < epsilon:
-                action = train_env.action_space.sample()
-            else:
-                action = int(np.argmax(q_table[state]))
+                if np.random.rand() < epsilon:
+                    action = train_env.action_space.sample()
+                else:
+                    action = int(np.argmax(q_table[state]))
 
-            next_obs, reward, terminated, truncated, _ = train_env.step(action)
-            next_state = discretize_state(next_obs)
+                next_obs, reward, terminated, truncated, _ = train_env.step(action)
+                episode_reward += float(reward)
+                episode_length += 1
+                next_state = discretize_state(next_obs)
 
-            # Bellman Q-learning update rule
-            best_next_q = 0.0 if terminated else np.max(q_table[next_state])
-            td_target = reward + GAMMA * best_next_q
-            q_table[state][action] += alpha * (td_target - q_table[state][action])
+                # Truncation is an artificial time limit, so bootstrap from
+                # the next state. A true terminal state would not be bootstrapped.
+                best_next_q = 0.0 if terminated else np.max(q_table[next_state])
+                td_target = reward + GAMMA * best_next_q
+                q_table[state][action] += alpha * (
+                    td_target - q_table[state][action]
+                )
 
-            if terminated or truncated:
-                obs, _ = train_env.reset()
-                state = discretize_state(obs)
-            else:
-                state = next_state
+                if terminated or truncated:
+                    training_records.append({
+                        "episode": episode_index,
+                        "end_training_step": step + 1,
+                        "episode_reward": episode_reward,
+                        "episode_length": episode_length,
+                        "epsilon": epsilon,
+                        "episode_completed": True,
+                    })
+                    episode_index += 1
+                    episode_reward = 0.0
+                    episode_length = 0
+                    obs, _ = train_env.reset()
+                    state = discretize_state(obs)
+                else:
+                    state = next_state
+        finally:
+            # Ensure SUMO TraCI subprocess closes cleanly even on interruption
+            train_env.close()
 
-        train_env.close()
+        # Save the training progress and learned tabular policy.
+        if episode_length > 0:
+            training_records.append({
+                "episode": episode_index,
+                "end_training_step": TOTAL_TIMESTEPS,
+                "episode_reward": episode_reward,
+                "episode_length": episode_length,
+                "epsilon": epsilon,
+                "episode_completed": False,
+            })
+        pd.DataFrame(training_records).to_csv(
+            os.path.join(results_dir, f"training_log_seed_{seed}.csv"),
+            index=False
+        )
 
-        # Pure greedy policy (epsilon = 0) for fair evaluation
+        qtable_path = os.path.join(results_dir, f"q_table_seed_{seed}.pkl")
+        with open(qtable_path, "wb") as qtable_file:
+            pickle.dump(dict(q_table), qtable_file)
+        qtable_csv_path = os.path.join(results_dir, f"q_table_seed_{seed}.csv")
+        qtable_rows = [
+            {
+                "state": repr(state_key),
+                **{
+                    f"q_action_{action_index}": float(action_value)
+                    for action_index, action_value in enumerate(action_values)
+                },
+            }
+            for state_key, action_values in q_table.items()
+        ]
+        pd.DataFrame(qtable_rows).to_csv(qtable_csv_path, index=False)
+        print(f"Saved Q-table: {qtable_path}")
+        print(f"Saved readable Q-table: {qtable_csv_path}")
+
         def greedy_predict(raw_obs):
-            s = discretize_state(raw_obs)
-            return int(np.argmax(q_table[s]))
+            current_state = discretize_state(raw_obs)
+            return int(np.argmax(q_table[current_state]))
 
-        metrics = evaluate_policy_metrics(greedy_predict, algo_name=ALGO_NAME, seed=seed)
+        metrics = evaluate_policy_metrics(
+            greedy_predict,
+            algo_name=ALGO_NAME,
+            seed=seed
+        )
         all_seed_results.append(metrics)
-        print(f"Seed {seed} Eval -> Wait Time: {metrics['mean_waiting_time']:.2f}s | Queue: {metrics['mean_queue_length']:.2f}")
 
-    df = pd.DataFrame(all_seed_results)
-    df.to_csv(f"results/summary_{ALGO_NAME}.csv", index=False)
-    print(f"\n=== {ALGO_NAME} FINAL (3-Seed Mean ± Std) ===")
-    print(f"Waiting Time: {df['mean_waiting_time'].mean():.2f} ± {df['mean_waiting_time'].std():.2f} s")
-    print(f"Queue Length: {df['mean_queue_length'].mean():.2f} ± {df['mean_queue_length'].std():.2f} vehicles")
+        print(
+            f"Seed {seed} Eval -> "
+            f"Wait Time: {metrics['mean_waiting_time']:.2f}s | "
+            f"Queue: {metrics['mean_queue_length']:.2f} vehicles/lane"
+        )
+
+    results_df = pd.DataFrame(all_seed_results)
+    results_df.to_csv(
+        os.path.join(get_results_dir(ALGO_NAME), "summary.csv"),
+        index=False
+    )
+    print_final_summary(results_df, ALGO_NAME)
 
 
 if __name__ == "__main__":

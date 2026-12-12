@@ -1,22 +1,20 @@
 import os
-import glob
 import gymnasium as gym
-import sumo_rl
 import numpy as np
 import matplotlib.pyplot as plt
 
 # ==============================================================================
-# STEP 0: LOCATE BUILT-IN INTERSECTION FILES INSIDE SUMO-RL
+# STEP 0: USE THE SAME LOCAL NETWORK AND ROUTE FILES AS THE TRAINING SCRIPTS
 # ==============================================================================
-sumo_rl_path = os.path.dirname(sumo_rl.__file__)
-nets_dir = os.path.join(sumo_rl_path, "nets", "2way-single-intersection")
-
-# use original file（right side driving）
+nets_dir = os.path.join("nets", "2way-single-intersection")
 net_file = os.path.join(nets_dir, "single-intersection.net.xml")
 route_file = os.path.join(nets_dir, "single-intersection-gen.rou.xml")
 
+if not os.path.exists(net_file):
+    raise FileNotFoundError(f"SUMO network file not found: {net_file}")
+
 if not os.path.exists(route_file):
-    route_file = glob.glob(os.path.join(nets_dir, "*.rou.xml"))[0]
+    raise FileNotFoundError(f"SUMO route file not found: {route_file}")
 
 # ==============================================================================
 # STEP 1: LOAD THE REAL SUMO ENVIRONMENT (MATCHING REPORT SECTION 3.2)
@@ -30,10 +28,12 @@ env = gym.make(
     use_gui=True,
     num_seconds=3600,   # Matches Report: 1-hour (3600s) episode truncation
     delta_time=5,       # Matches Report: Agent makes a decision every 5 seconds
-    yellow_time=3       # Matches Report: Mandatory 3-second yellow transition
+    yellow_time=3,      # Matches the shared training environment
+    min_green=5,
+    sumo_seed=42        # Reproducible EDA traffic scenario
 )
 
-obs, info = env.reset()
+obs, info = env.reset(seed=42)
 terminated = False
 truncated = False
 

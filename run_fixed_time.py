@@ -1,7 +1,15 @@
+"""
+run_fixed_time.py - Uncalibrated 30-second-per-phase Fixed-Time reference controller.
+
+Cycles deterministically through Phases 0 -> 1 -> 2 -> 3 every 6 decision steps
+(30 s per phase = 3 s yellow + 27 s effective green; 120 s four-phase cycle)
+across the five common evaluation SUMO seeds (10042-10046). No training stage.
+"""
+
 import os
 import pandas as pd
 # Import the shared evaluation base that everyone in the group uses
-from shared_env import SEEDS, evaluate_policy_metrics
+from shared_env import SEEDS, evaluate_policy_metrics, print_final_summary, get_results_dir
 
 ALGO_NAME = "Fixed_Time_Baseline"
 
@@ -10,12 +18,12 @@ def run_baseline():
     
     print(f"\n--- Running {ALGO_NAME} (No neural network training needed) ---")
     
-    # Loop through the 3 official team random seeds
+    # Loop through evaluation configuration seeds (Fixed-Time has no training stage)
     for seed in SEEDS:
         # A simple stateful counter to keep track of steps inside the inner function
         step_counter = [0]
         
-        # This is the "dumb" AI logic: It doesn't look at the road, 
+        # This baseline controller does not observe traffic conditions; 
         # it just blindly cycles the lights every 30 seconds.
         def fixed_time_logic(raw_obs):
             # Since delta_time is 5s, forcing a switch every 6 steps yields a 30s phase.
@@ -24,22 +32,20 @@ def run_baseline():
             step_counter[0] += 1
             return int(action)
 
-        # Throw this logic into the official standardized team exam simulator
+        # Evaluate using the shared standardized evaluation procedure
         metrics = evaluate_policy_metrics(fixed_time_logic, algo_name=ALGO_NAME, seed=seed)
         all_seed_results.append(metrics)
-        print(f"Seed {seed} Eval -> Wait Time: {metrics['mean_waiting_time']:.2f}s | Queue: {metrics['mean_queue_length']:.2f}")
+        print(f"Evaluation config {seed} -> Wait Time: {metrics['mean_waiting_time']:.2f}s | Queue: {metrics['mean_queue_length']:.2f}")
 
     # Ensure the results directory exists
-    os.makedirs("results", exist_ok=True)
+    results_dir = get_results_dir(ALGO_NAME)
     
-    # Save the consolidated scores into a CSV report card
+    # Save the consolidated scores into the standardized algorithm folder.
     df = pd.DataFrame(all_seed_results)
-    df.to_csv(f"results/summary_{ALGO_NAME}.csv", index=False)
+    df.to_csv(os.path.join(results_dir, "summary.csv"), index=False)
     
-    # Print the final combined score to paste into the Assignment Report
-    print(f"\n=== {ALGO_NAME} FINAL EXAM RESULTS (3-Seed Mean ± Std) ===")
-    print(f"Waiting Time: {df['mean_waiting_time'].mean():.2f} ± {df['mean_waiting_time'].std():.2f} s")
-    print(f"Queue Length: {df['mean_queue_length'].mean():.2f} ± {df['mean_queue_length'].std():.2f} vehicles")
+    # Print the final evaluation summary
+    print_final_summary(df, ALGO_NAME)
 
 if __name__ == "__main__":
     run_baseline()
