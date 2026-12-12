@@ -94,6 +94,7 @@ def evaluate_on_test_seeds(predict_fn, tag: str):
 def summarize(df: pd.DataFrame, name: str):
     w = df["time_averaged_system_mean_waiting_time"]
     q = df["average_halted_vehicles_per_incoming_lane"]
+    tp = df["arrived_vehicles"]
     return {
         "model_name": name,
         "test_seeds": "20042-20046",
@@ -102,7 +103,8 @@ def summarize(df: pd.DataFrame, name: str):
         "eval_std_waiting_time": float(w.std(ddof=1)),
         "mean_queue_length": float(q.mean()),
         "eval_std_queue_length": float(q.std(ddof=1)),
-        "mean_throughput": float(df["arrived_vehicles"].mean()),
+        "mean_throughput": float(tp.mean()),
+        "eval_std_throughput": float(tp.std(ddof=1)),
     }
 
 

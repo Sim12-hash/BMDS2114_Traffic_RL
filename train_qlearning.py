@@ -1,3 +1,12 @@
+"""
+train_qlearning.py - Tabular Q-Learning agent for single-intersection traffic control.
+
+Implements epsilon-greedy exploration (1.0 -> 0.05 over 51,200 steps), non-uniform
+queue discretization via np.digitize([0.2, 0.5]) over active phase, min-green flag,
+and 8 incoming-lane queue ratios (52,488 discrete states), truncation-aware TD(0)
+bootstrapping, and standardized 5-episode evaluation with clean SUMO teardown.
+"""
+
 from collections import defaultdict
 import os
 import pickle
@@ -60,52 +69,54 @@ def train_and_evaluate():
         obs, _ = train_env.reset(seed=seed)
         state = discretize_state(obs)
 
-        for step in range(TOTAL_TIMESTEPS):
-            progress = min(
-                1.0,
-                step / (TOTAL_TIMESTEPS * 0.5)
-            )
-            epsilon = (
-                epsilon_start
-                + progress * (epsilon_end - epsilon_start)
-            )
+        try:
+            for step in range(TOTAL_TIMESTEPS):
+                progress = min(
+                    1.0,
+                    step / (TOTAL_TIMESTEPS * 0.5)
+                )
+                epsilon = (
+                    epsilon_start
+                    + progress * (epsilon_end - epsilon_start)
+                )
 
-            if np.random.rand() < epsilon:
-                action = train_env.action_space.sample()
-            else:
-                action = int(np.argmax(q_table[state]))
+                if np.random.rand() < epsilon:
+                    action = train_env.action_space.sample()
+                else:
+                    action = int(np.argmax(q_table[state]))
 
-            next_obs, reward, terminated, truncated, _ = train_env.step(action)
-            episode_reward += float(reward)
-            episode_length += 1
-            next_state = discretize_state(next_obs)
+                next_obs, reward, terminated, truncated, _ = train_env.step(action)
+                episode_reward += float(reward)
+                episode_length += 1
+                next_state = discretize_state(next_obs)
 
-            # Truncation is an artificial time limit, so bootstrap from
-            # the next state. A true terminal state would not be bootstrapped.
-            best_next_q = 0.0 if terminated else np.max(q_table[next_state])
-            td_target = reward + GAMMA * best_next_q
-            q_table[state][action] += alpha * (
-                td_target - q_table[state][action]
-            )
+                # Truncation is an artificial time limit, so bootstrap from
+                # the next state. A true terminal state would not be bootstrapped.
+                best_next_q = 0.0 if terminated else np.max(q_table[next_state])
+                td_target = reward + GAMMA * best_next_q
+                q_table[state][action] += alpha * (
+                    td_target - q_table[state][action]
+                )
 
-            if terminated or truncated:
-                training_records.append({
-                    "episode": episode_index,
-                    "end_training_step": step + 1,
-                    "episode_reward": episode_reward,
-                    "episode_length": episode_length,
-                    "epsilon": epsilon,
-                    "episode_completed": True,
-                })
-                episode_index += 1
-                episode_reward = 0.0
-                episode_length = 0
-                obs, _ = train_env.reset()
-                state = discretize_state(obs)
-            else:
-                state = next_state
-
-        train_env.close()
+                if terminated or truncated:
+                    training_records.append({
+                        "episode": episode_index,
+                        "end_training_step": step + 1,
+                        "episode_reward": episode_reward,
+                        "episode_length": episode_length,
+                        "epsilon": epsilon,
+                        "episode_completed": True,
+                    })
+                    episode_index += 1
+                    episode_reward = 0.0
+                    episode_length = 0
+                    obs, _ = train_env.reset()
+                    state = discretize_state(obs)
+                else:
+                    state = next_state
+        finally:
+            # Ensure SUMO TraCI subprocess closes cleanly even on interruption
+            train_env.close()
 
         # Save the training progress and learned tabular policy.
         if episode_length > 0:

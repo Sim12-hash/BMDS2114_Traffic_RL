@@ -1,3 +1,11 @@
+"""
+run_fixed_time.py - Uncalibrated 30-second-per-phase Fixed-Time reference controller.
+
+Cycles deterministically through Phases 0 -> 1 -> 2 -> 3 every 6 decision steps
+(30 s per phase = 3 s yellow + 27 s effective green; 120 s four-phase cycle)
+across the five common evaluation SUMO seeds (10042-10046). No training stage.
+"""
+
 import os
 import pandas as pd
 # Import the shared evaluation base that everyone in the group uses

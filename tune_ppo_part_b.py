@@ -116,6 +116,7 @@ def metrics_from_episode_csv(path: str):
         "mean_queue_length": float(df["average_halted_vehicles_per_incoming_lane"].mean()),
         "eval_std_queue_length": float(df["average_halted_vehicles_per_incoming_lane"].std(ddof=1)),
         "mean_throughput": float(df["arrived_vehicles"].mean()),
+        "eval_std_throughput": float(df["arrived_vehicles"].std(ddof=1)),
     }
 
 
@@ -198,7 +199,11 @@ def run_part_b(include_cfg0: bool = False):
     part_a_model = PPO.load(PART_A_MODEL_PATH, device="cpu")
     trained_models["part_a_default"] = part_a_model
 
-    if os.path.exists(PART_A_SUMMARY_PATH):
+    part_a_ep_path = os.path.join("results", "PPO", f"episodes_seed_{SEED}.csv")
+    if os.path.exists(part_a_ep_path):
+        base_metrics = metrics_from_episode_csv(part_a_ep_path)
+        print("Loaded Part A baseline metrics (with 5-episode SDs) from results/PPO/episodes_seed_42.csv.")
+    elif os.path.exists(PART_A_SUMMARY_PATH):
         base_metrics = pd.read_csv(PART_A_SUMMARY_PATH).iloc[0].to_dict()
         print("Loaded Part A baseline metrics from results/PPO/summary.csv.")
     else:
@@ -223,6 +228,7 @@ def run_part_b(include_cfg0: bool = False):
         "mean_queue_length": float(base_metrics["mean_queue_length"]),
         "eval_std_queue_length": float(base_metrics["eval_std_queue_length"]),
         "mean_throughput": float(base_metrics["mean_throughput"]),
+        "eval_std_throughput": float(base_metrics.get("eval_std_throughput", float("nan"))),
         "mean_reward": float(base_metrics["mean_reward"]),
     })
 
@@ -308,6 +314,7 @@ def run_part_b(include_cfg0: bool = False):
                 "mean_queue_length": float(metrics["mean_queue_length"]),
                 "eval_std_queue_length": float(metrics["eval_std_queue_length"]),
                 "mean_throughput": float(metrics["mean_throughput"]),
+                "eval_std_throughput": float(metrics["eval_std_throughput"]),
                 "mean_reward": float(metrics["mean_reward"]),
             })
             print(
@@ -360,6 +367,7 @@ def run_part_b(include_cfg0: bool = False):
             "mean_queue_length": float(ens_metrics["mean_queue_length"]),
             "eval_std_queue_length": float(ens_metrics["eval_std_queue_length"]),
             "mean_throughput": float(ens_metrics["mean_throughput"]),
+            "eval_std_throughput": float(ens_metrics["eval_std_throughput"]),
             "mean_reward": float(ens_metrics["mean_reward"]),
         })
         print(

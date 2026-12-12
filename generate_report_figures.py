@@ -4,7 +4,8 @@ Generate every figure used in the report from committed source data.
 Inputs : results/**/summary.csv, results/**/training_log_seed_42*.csv,
          results/PPO_PartB/*.csv, nets/2way-single-intersection/*.rou.xml,
          section_3_4_sumo_eda.png (produced by run_eda_visualization.py)
-Outputs: docs/figures/fig1..fig5_*.png   (fig6 is a screenshot of the running dashboard)
+Outputs: docs/figures/fig1..fig5_*.png, docs/figures/fig_system_architecture.png
+         (fig6 is a runtime multi-tab composite screenshot of the running dashboard)
 
 Run from the repository root:  python generate_report_figures.py
 """
@@ -18,6 +19,7 @@ import matplotlib
 
 matplotlib.use("Agg")
 import matplotlib.pyplot as plt
+from matplotlib.patches import FancyArrowPatch, FancyBboxPatch
 import numpy as np
 import pandas as pd
 
@@ -148,17 +150,18 @@ def fig4():
     specs = [
         ("mean_waiting_time", "eval_std_waiting_time", "Mean waiting time (s)", "{:.2f}"),
         ("mean_queue_length", "eval_std_queue_length", "Halted vehicles per incoming lane", "{:.2f}"),
-        ("mean_throughput", None, "Arrived vehicles per episode", "{:.0f}"),
+        ("mean_throughput", "eval_std_throughput", "Arrived vehicles per episode", "{:.1f}"),
     ]
     for ax, (m, sd, label, fmt) in zip(axes, specs):
         vals = [float(r[1][m]) for r in rows]
-        err = [float(r[1][sd]) for r in rows] if sd else None
+        err = [float(r[1][sd]) if (sd and sd in r[1].index and pd.notna(r[1][sd])) else 0.0 for r in rows] if sd else None
         bars = ax.bar(names, vals, yerr=err, capsize=3, color=[COLORS[n] for n in names])
         ax.set_ylabel(label)
         ax.tick_params(axis="x", rotation=28)
-        ax.set_ylim(0, max(vals) * 1.16)
-        for b, v in zip(bars, vals):
-            ax.text(b.get_x() + b.get_width() / 2, v + max(vals) * 0.025, fmt.format(v),
+        top_y = max(v + (e if err else 0.0) for v, e in zip(vals, err or [0.0] * len(vals)))
+        ax.set_ylim(0, top_y * 1.16)
+        for b, v, e in zip(bars, vals, err or [0.0] * len(vals)):
+            ax.text(b.get_x() + b.get_width() / 2, v + e + top_y * 0.022, fmt.format(v),
                     ha="center", va="bottom", fontsize=8)
     axes[0].set_title("(a) Waiting time")
     axes[1].set_title("(b) Queue length")
@@ -186,7 +189,7 @@ def fig5():
     specs = [
         ("mean_waiting_time", "eval_std_waiting_time", "Mean waiting time (s)", "{:.2f}"),
         ("mean_queue_length", "eval_std_queue_length", "Halted vehicles per incoming lane", "{:.2f}"),
-        ("mean_throughput", None, "Arrived vehicles per episode", "{:.0f}"),
+        ("mean_throughput", "eval_std_throughput", "Arrived vehicles per episode", "{:.1f}"),
     ]
     fig, axes = plt.subplots(1, 3, figsize=(14.5, 4.3))
     x = np.arange(len(order))
@@ -234,9 +237,98 @@ def fig5():
     save(fig, "fig5_part_b_comparison.png")
 
 
+def fig_arch():
+    """Render a clean vector-style system architecture and closed-loop RL workflow diagram."""
+    fig, ax = plt.subplots(figsize=(12.4, 4.85))
+    ax.set_xlim(0, 12.4)
+    ax.set_ylim(0, 4.85)
+    ax.axis("off")
+
+    def box(x, y, w, h, title, body, fc, ec):
+        patch = FancyBboxPatch(
+            (x, y), w, h,
+            boxstyle="round,pad=0.07,rounding_size=0.12",
+            facecolor=fc, edgecolor=ec, linewidth=1.4,
+        )
+        ax.add_patch(patch)
+        ax.text(x + w / 2, y + h - 0.16, title, ha="center", va="top",
+                fontsize=8.9, fontweight="bold", color="#1a2433")
+        ax.text(x + w / 2, y + h - 0.56, body, ha="center", va="top",
+                fontsize=7.45, color="#222222", linespacing=1.26)
+
+    def arrow(p1, p2, label="", lx=0.0, ly=0.0, color="#2c3e50"):
+        arr = FancyArrowPatch(
+            p1, p2,
+            arrowstyle="-|>,head_length=5.8,head_width=3.4",
+            linewidth=1.35, color=color,
+        )
+        ax.add_patch(arr)
+        if label:
+            mx, my = (p1[0] + p2[0]) / 2 + lx, (p1[1] + p2[1]) / 2 + ly
+            ax.text(mx, my, label, ha="center", va="center", fontsize=7.2,
+                    color=color, fontweight="bold",
+                    bbox=dict(boxstyle="round,pad=0.12", fc="white", ec="none", alpha=0.9))
+
+    ax.text(
+        6.2, 4.66,
+        "End-to-End SUMO / SUMO-RL Closed-Loop Control, Ablation, and Offline Evaluation Architecture",
+        ha="center", va="center", fontsize=10.3, fontweight="bold", color="#111111",
+    )
+
+    box(
+        0.18, 1.52, 2.52, 2.80,
+        "1. SUMO Simulator\n(Microscopic Physics)",
+        "2way-single-intersection\n8 controlled incoming lanes\nKrauss car-following physics\nConstant 1:3 route flows:\nNS 800 vs. EW 2,400 veh/h\nHorizon: 3,600 s (1 s step)",
+        "#eef5fc", "#2b6cb0",
+    )
+    box(
+        3.22, 1.52, 2.78, 2.80,
+        "2. Gymnasium / sumo-rl\n(shared_env.py)",
+        "Decision step: Δt = 5 s (720/ep)\nLockout: 3 s yellow + 5 s green\n21-D normalized state s_t in [0,1]\n(10-tuple [0.2, 0.5] for Q-Table)\nReward R_t = D_(t-1) - D_t\n(1,000 s wait memory / 100)\n1-s tracked_sumo_step arrivals",
+        "#edf8f2", "#2f855a",
+    )
+    box(
+        6.52, 3.04, 2.72, 1.28,
+        "3A. Part A Controllers\n(102,400 steps | Seed 42)",
+        "Fixed-Time (30 s x 4, no train)\nTabular Q-Learning (52,488 st.)\nSB3 DQN / A2C / PPO (device=auto)",
+        "#fff8eb", "#c05621",
+    )
+    box(
+        6.52, 1.28, 2.72, 1.40,
+        "3B. Part B PPO Refinement\n(tune_ppo_part_b.py | CPU)",
+        "Single-factor ablation (102,960 st.):\ncfg0 (720/64) -> cfg1 (720/90)\n-> cfg2 (720/90, ent=0.01)\n3-Model Hard-Voting Ensemble",
+        "#fef2f2", "#c53030",
+    )
+    box(
+        9.76, 1.52, 2.46, 2.80,
+        "4. Automated Evaluation\n& Offline Dashboard",
+        "Common seeds: 10042-10046\nUntouched test: 20042-20046\nSaved models, Q-table & logs\n5-episode CSVs & summaries\n(Wait, Queue, Throughput ± SD)\ngenerate_report_figures.py\n7-Tab Streamlit UI (app.py)",
+        "#f5f0ff", "#6b46c1",
+    )
+    box(
+        0.18, 0.14, 12.04, 0.90,
+        "Closed-Loop Phase Execution & Seed Isolation Protocol",
+        "Action a_t in {0, 1, 2, 3} -> If phase changes after >= 8 s (3 s yellow + 5 s min_green): insert 3 s yellow clearance then green; else hold active green.\nEpisodeSeedWrapper increments training SUMO seeds from 42; deterministic evaluation & 7-tab offline Streamlit viewer do not launch live TraCI control.",
+        "#f7fafc", "#718096",
+    )
+
+    arrow((2.72, 3.30), (3.20, 3.30), "TraCI\nlanes", ly=0.28)
+    arrow((3.20, 2.35), (2.72, 2.35), "phase\ncmd", ly=-0.28)
+    arrow((6.02, 3.84), (6.50, 3.84), "s_t, R_t", ly=0.18)
+    arrow((6.50, 3.38), (6.02, 3.38), "a_t", ly=-0.18, color="#c05621")
+    arrow((6.02, 2.20), (6.50, 2.20), "s_t, R_t", ly=0.18)
+    arrow((6.50, 1.74), (6.02, 1.74), "a_t", ly=-0.18, color="#c53030")
+    arrow((7.88, 3.01), (7.88, 2.71), "shortlist PPO", lx=0.62)
+    arrow((9.26, 3.55), (9.74, 3.30), "eval", ly=0.18)
+    arrow((9.26, 2.05), (9.74, 2.40), "eval", ly=-0.18)
+
+    save(fig, "fig_system_architecture.png")
+
+
 if __name__ == "__main__":
     fig1()
     fig2()
+    fig_arch()
     fig3()
     fig4()
     if os.path.exists(os.path.join("results", "PPO_PartB", "part_b_summary.csv")):

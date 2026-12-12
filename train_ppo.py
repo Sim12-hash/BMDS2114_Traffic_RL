@@ -1,3 +1,11 @@
+"""
+train_ppo.py - Proximal Policy Optimization (PPO) Part A baseline for SUMO traffic control.
+
+Trains unmodified Stable-Baselines3 2.9.2 MlpPolicy PPO (n_steps=2048, batch_size=64,
+lr=3e-4, ent_coef=0.0, device='auto') for 102,400 steps (Seed 42) and evaluates on
+common evaluation SUMO seeds 10042-10046.
+"""
+
 import os
 import pandas as pd
 from stable_baselines3 import PPO
@@ -26,16 +34,19 @@ def train_and_evaluate():
         # Part A baseline: use the unmodified Stable-Baselines3 2.9.2
         # PPO defaults, including n_steps=2048. Only seed is supplied
         # for reproducibility.
-        model = PPO(
-            policy="MlpPolicy",
-            env=train_env,
-            seed=seed,
-            verbose=0
-        )
+        try:
+            model = PPO(
+                policy="MlpPolicy",
+                env=train_env,
+                seed=seed,
+                verbose=0
+            )
 
-        model.learn(total_timesteps=TOTAL_TIMESTEPS)
-        model.save(os.path.join(results_dir, f"trained_model_seed_{seed}"))
-        train_env.close()
+            model.learn(total_timesteps=TOTAL_TIMESTEPS)
+            model.save(os.path.join(results_dir, f"trained_model_seed_{seed}"))
+        finally:
+            # Always close SUMO TraCI subprocess cleanly even if interrupted
+            train_env.close()
 
         # Deterministic policy for evaluation
         def ppo_predict(raw_obs):

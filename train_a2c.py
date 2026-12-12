@@ -1,3 +1,11 @@
+"""
+train_a2c.py - Advantage Actor-Critic (A2C) Part A baseline for SUMO traffic control.
+
+Trains unmodified Stable-Baselines3 2.9.2 MlpPolicy A2C on the shared 102,400-step
+budget (Seed 42), exports Monitor logs and trained weights, and evaluates across
+the five common evaluation SUMO seeds (10042-10046).
+"""
+
 import os
 import pandas as pd
 from stable_baselines3 import A2C
@@ -25,16 +33,19 @@ def train_and_evaluate():
 
         # Part A baseline: use the unmodified Stable-Baselines3 2.9.2
         # A2C defaults. Only seed is supplied for reproducibility.
-        model = A2C(
-            policy="MlpPolicy",
-            env=train_env,
-            seed=seed,
-            verbose=0
-        )
+        try:
+            model = A2C(
+                policy="MlpPolicy",
+                env=train_env,
+                seed=seed,
+                verbose=0
+            )
 
-        model.learn(total_timesteps=TOTAL_TIMESTEPS)
-        model.save(os.path.join(results_dir, f"trained_model_seed_{seed}"))
-        train_env.close()
+            model.learn(total_timesteps=TOTAL_TIMESTEPS)
+            model.save(os.path.join(results_dir, f"trained_model_seed_{seed}"))
+        finally:
+            # Always close SUMO TraCI subprocess cleanly even if interrupted
+            train_env.close()
 
         # Deterministic policy for evaluation
         def a2c_predict(raw_obs):

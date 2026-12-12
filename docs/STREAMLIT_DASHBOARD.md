@@ -52,7 +52,7 @@ The dashboard uses the same project dependency file plus Streamlit. SUMO itself 
 
 The SUMO simulation page accepts MP4/MOV/M4V recordings, GIF animations, and PNG/JPG screenshots (verified runtime screenshot saved at `docs/figures/fig6_streamlit_dashboard.png`). It also automatically looks for:
 
-- `assets/sumo_demo.mp4`
+- `assets/sumo_demo.mp4` (or the repository's pre-recorded `sample_of_junction.mp4` fallback)
 - `assets/sumo_demo.gif`
 - `assets/sumo_demo.png`
 
@@ -80,7 +80,7 @@ The dashboard detects Fixed-Time, Q-Learning, DQN, A2C and PPO. It only displays
 - Queue: arithmetic mean across 720 decision steps of halted vehicles on controlled incoming lanes divided by 8 incoming lanes (`agents_total_stopped / 8`); unit: vehicles per incoming lane.
 - Throughput: arrived vehicles completing their trip before the `t = 3,600 s` episode cutoff (summed every 1-second SUMO simulation step via `getArrivedNumber()`; vehicles still inside the network at `t = 3,600 s` are not counted).
 - Reward: sum of `diff-waiting-time` rewards ($R_t = D_{t-1} - D_t$, where $D_t$ is total 1,000 s-window accumulated waiting time (`waiting_time_memory = 1000` s default) of all vehicles currently on incoming lanes divided by `100.0`); not a physical unit, and its undiscounted 720-step episode sum telescopes to the end-of-hour boundary snapshot $-D_{720}$.
-- Evaluation SD: variation across five evaluation episodes for one training seed, not across independent training runs.
+- Evaluation SD (`eval_std_waiting_time`, `eval_std_queue_length`, `eval_std_throughput`): sample standard deviation (`ddof = 1`) across five evaluation episodes for one training seed, not across independent training runs.
 - Fixed-Time has no training curve because it does not train.
 
 ## Refresh

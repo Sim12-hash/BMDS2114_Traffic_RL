@@ -174,24 +174,24 @@ The script requests the shared 102,400-step training budget (`n_steps=720` compl
 
 **Common evaluation seeds (`10042–10046`):**
 
-| Configuration | Mean wait (s) | SD (s) | Mean queue (veh/lane) | Queue SD | Throughput |
-|---|---:|---:|---:|---:|---:|
-| Part A default PPO | 10.5017 | 0.1555 | 6.2589 | 0.0239 | 2736.6 |
-| cfg0_nsteps720_batch64 | 13.5004 | 0.0899 | 6.5402 | 0.0529 | 2905.8 |
-| cfg1_nsteps720 | 12.6705 | 0.1622 | 6.6154 | 0.0441 | 2862.4 |
-| cfg2_nsteps720_ent001 | 11.0932 | 0.1554 | 6.3259 | 0.0473 | 2728.6 |
-| Hard-voting ensemble (Default+cfg1+cfg2) | 10.3702 | 0.1713 | 6.2808 | 0.0362 | 2696.2 |
+| Configuration | Mean wait (s) | SD (s) | Mean queue (veh/lane) | Queue SD | Throughput | Throughput SD |
+|---|---:|---:|---:|---:|---:|---:|
+| Part A default PPO | 10.5017 | 0.1555 | 6.2589 | 0.0239 | 2736.6 | 17.76 |
+| cfg0_nsteps720_batch64 | 13.5004 | 0.0899 | 6.5402 | 0.0529 | 2905.8 | 8.79 |
+| cfg1_nsteps720 | 12.6705 | 0.1622 | 6.6154 | 0.0441 | 2862.4 | 9.42 |
+| cfg2_nsteps720_ent001 | 11.0932 | 0.1554 | 6.3259 | 0.0473 | 2728.6 | 19.15 |
+| Hard-voting ensemble (Default+cfg1+cfg2) | 10.3702 | 0.1713 | 6.2808 | 0.0362 | 2696.2 | 6.02 |
 
 **Independent final test seeds (`20042–20046`, untouched during selection):**
 
-| Configuration | Mean wait (s) | SD (s) | Mean queue (veh/lane) | Queue SD | Throughput |
-|---|---:|---:|---:|---:|---:|
-| Fixed-Time (30 s reference) | 28.0709 | 0.0433 | 7.3337 | 0.0087 | 2408.4 |
-| Part A default PPO | 10.4121 | 0.1614 | 6.2725 | 0.0361 | 2733.2 |
-| cfg0_nsteps720_batch64 | 13.3200 | 0.0869 | 6.4959 | 0.0219 | 2913.0 |
-| cfg1_nsteps720 | 12.6087 | 0.0786 | 6.6038 | 0.0416 | 2861.6 |
-| cfg2_nsteps720_ent001 | 10.9853 | 0.0936 | 6.3174 | 0.0374 | 2720.2 |
-| Hard-voting ensemble (Default+cfg1+cfg2) | 10.5059 | 0.1166 | 6.3246 | 0.0590 | 2698.4 |
+| Configuration | Mean wait (s) | SD (s) | Mean queue (veh/lane) | Queue SD | Throughput | Throughput SD |
+|---|---:|---:|---:|---:|---:|---:|
+| Fixed-Time (30 s reference) | 28.0709 | 0.0433 | 7.3337 | 0.0087 | 2408.4 | 4.39 |
+| Part A default PPO | 10.4121 | 0.1614 | 6.2725 | 0.0361 | 2733.2 | 10.99 |
+| cfg0_nsteps720_batch64 | 13.3200 | 0.0869 | 6.4959 | 0.0219 | 2913.0 | 6.78 |
+| cfg1_nsteps720 | 12.6087 | 0.0786 | 6.6038 | 0.0416 | 2861.6 | 13.45 |
+| cfg2_nsteps720_ent001 | 10.9853 | 0.0936 | 6.3174 | 0.0374 | 2720.2 | 12.42 |
+| Hard-voting ensemble (Default+cfg1+cfg2) | 10.5059 | 0.1166 | 6.3246 | 0.0590 | 2698.4 | 22.41 |
 
 Shortening `n_steps` from 2,048 to 720 (`cfg0`) degraded waiting time by ~2.9–3.0 s while maximizing throughput; increasing `batch_size` to 90 (`cfg1`) reduced waiting time by ~0.71–0.83 s, and adding `ent_coef=0.01` (`cfg2`) further lowered waiting time by ~1.58–1.62 s at the cost of ~134–141 fewer arrived vehicles/episode (`2,862.4 -> 2,728.6` on common seeds; `2,861.6 -> 2,720.2` on untouched seeds), yet no tuned variant surpassed Part A default PPO. Crucially, while the 3-model hard-voting ensemble edged out default PPO by `-0.1314 s` on common evaluation seeds `10042–10046` (paired seed differences `[-0.1650, -0.1704, -0.4849, +0.0218, +0.1413]` s, winning 3 of 5 seeds), on untouched test seeds `20042–20046` under the same constant 1:3 demand profile Part A default PPO (`10.4121 s`, 1 forward pass/step) outperformed the ensemble (`10.5059 s`, 3 forward passes/step; paired differences `[+0.0017, -0.0652, +0.2248, +0.1987, +0.1090]` s, losing 4 of 5 seeds) across waiting time, queue length, and throughput.
 
@@ -257,13 +257,13 @@ The current Part B implementation (`tune_ppo_part_b.py --include-cfg0` and `eval
 
 Current Part A summary metrics (means and evaluation-episode SDs) are:
 
-| Controller | Mean waiting time (s) | Eval SD (s) | Mean queue (veh/lane) | Queue SD | Throughput (arrivals/episode) |
-|---|---:|---:|---:|---:|---:|
-| Fixed-Time | 28.0608 | 0.0506 | 7.3272 | 0.0079 | 2409.4 |
-| Q-Learning | 12.1796 | 0.3258 | 7.7605 | 0.1648 | 2569.8 |
-| DQN | 11.8868 | 0.2422 | 8.2420 | 0.0429 | 2487.2 |
-| A2C | 13.6279 | 0.1201 | 7.4347 | 0.0787 | 2778.2 |
-| PPO | 10.5017 | 0.1555 | 6.2589 | 0.0239 | 2736.6 |
+| Controller | Mean waiting time (s) | Eval SD (s) | Mean queue (veh/lane) | Queue SD | Throughput (arrivals/episode) | Throughput SD |
+|---|---:|---:|---:|---:|---:|---:|
+| Fixed-Time | 28.0608 | 0.0506 | 7.3272 | 0.0079 | 2409.4 | 5.90 |
+| Q-Learning | 12.1796 | 0.3258 | 7.7605 | 0.1648 | 2569.8 | 29.15 |
+| DQN | 11.8868 | 0.2422 | 8.2420 | 0.0429 | 2487.2 | 29.62 |
+| A2C | 13.6279 | 0.1201 | 7.4347 | 0.0787 | 2778.2 | 9.42 |
+| PPO | 10.5017 | 0.1555 | 6.2589 | 0.0239 | 2736.6 | 17.76 |
 
 The SD values describe the five evaluation episodes for one trained policy (one training seed per RL algorithm), not variation across independent training runs. Queue is time-averaged halted vehicles per controlled incoming lane.
 

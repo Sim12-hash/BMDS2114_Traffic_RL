@@ -16,7 +16,7 @@ ALGORITHMS = {
 METRIC_COLUMNS = {
     "Waiting time (s)": ("mean_waiting_time", "eval_std_waiting_time"),
     "Queue (halted vehicles / incoming lane)": ("mean_queue_length", "eval_std_queue_length"),
-    "Throughput (arrived vehicles / episode)": ("mean_throughput", None),
+    "Throughput (arrived vehicles / episode)": ("mean_throughput", "eval_std_throughput"),
     "Mean episode reward": ("mean_reward", None),
 }
 
@@ -125,7 +125,7 @@ with overview_tab:
     metric_specs = [
         ("Waiting time", "mean_waiting_time", "eval_std_waiting_time", "s"),
         ("Queue per incoming lane", "mean_queue_length", "eval_std_queue_length", "vehicles/lane"),
-        ("Throughput", "mean_throughput", None, "vehicles/episode"),
+        ("Throughput", "mean_throughput", "eval_std_throughput", "vehicles/episode"),
         ("Mean reward", "mean_reward", None, "reward units"),
     ]
     cards = st.columns(4)
@@ -135,10 +135,11 @@ with overview_tab:
             help_text = None
             if std_col and std_col in chosen.index:
                 sd = pd.to_numeric(pd.Series([chosen[std_col]]), errors="coerce").iloc[0]
-                help_text = f"Evaluation standard deviation across the five common evaluation episodes (10042-10046): {sd:.3f}"
-            col.metric(label, f"{value:,.2f} {unit}", help=help_text)
+                if pd.notna(sd):
+                    help_text = f"Evaluation standard deviation across the five common evaluation episodes (10042-10046): {sd:.3f}"
+            col.metric(label, f"{value:,.2f} {unit}", help=help_text, border=True)
         else:
-            col.metric(label, "Not available")
+            col.metric(label, "Not available", border=True)
 
     st.markdown("#### Result files detected")
     file_status = []
@@ -252,6 +253,7 @@ with simulation_tab:
     else:
         media_dir = ROOT / "assets"
         video_path = media_dir / "sumo_demo.mp4"
+        root_sample_video = ROOT / "sample_of_junction.mp4"
         gif_path = media_dir / "sumo_demo.gif"
         image_path = media_dir / "sumo_demo.png"
         if video_path.exists():
@@ -260,6 +262,12 @@ with simulation_tab:
             st.image(str(gif_path), caption="SUMO simulation recording", width="stretch")
         elif image_path.exists():
             st.image(str(image_path), caption="SUMO simulation screenshot", width="stretch")
+        elif root_sample_video.exists():
+            if st.toggle("Load pre-recorded SUMO junction video (sample_of_junction.mp4)", value=False, key="load_repo_sample_video"):
+                st.video(str(root_sample_video))
+                st.caption("Pre-recorded SUMO single-intersection junction demonstration (sample_of_junction.mp4; offline playback).")
+            else:
+                st.info("Found sample_of_junction.mp4 in the repository root. Toggle above to load offline video playback, or upload another recording/screenshot.")
         else:
             st.info("No SUMO demo media is stored yet. Upload a genuine recording or screenshot above, or add assets/sumo_demo.mp4, assets/sumo_demo.gif, or assets/sumo_demo.png.")
     st.markdown(

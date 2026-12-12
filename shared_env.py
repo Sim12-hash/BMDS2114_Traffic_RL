@@ -217,6 +217,9 @@ def evaluate_policy_metrics(predict_fn, algo_name: str, seed: int):
             np.std(episode_queue_lengths, ddof=1)
         ),
         "mean_throughput": float(np.mean(episode_throughputs)),
+        "eval_std_throughput": float(
+            np.std(episode_throughputs, ddof=1)
+        ),
     }
 
 def print_final_summary(results_df, algo_name: str):
@@ -235,10 +238,12 @@ def print_final_summary(results_df, algo_name: str):
             )
             waiting_std = row["eval_std_waiting_time"]
             queue_std = row["eval_std_queue_length"]
+            throughput_std = row.get("eval_std_throughput", float("nan"))
         else:
             print("The ± values below are standard deviations across evaluation-configuration means.")
             waiting_std = results_df["mean_waiting_time"].std()
             queue_std = results_df["mean_queue_length"].std()
+            throughput_std = results_df["mean_throughput"].std()
     elif len(results_df) == 1:
         row = results_df.iloc[0]
         print("Training seeds: 1")
@@ -248,11 +253,13 @@ def print_final_summary(results_df, algo_name: str):
         )
         waiting_std = row["eval_std_waiting_time"]
         queue_std = row["eval_std_queue_length"]
+        throughput_std = row.get("eval_std_throughput", float("nan"))
     else:
         print(f"Training seeds: {len(results_df)}")
         print("The ± values below are standard deviations across training-seed means.")
         waiting_std = results_df["mean_waiting_time"].std()
         queue_std = results_df["mean_queue_length"].std()
+        throughput_std = results_df["mean_throughput"].std()
 
     print(
         f"Waiting Time: {results_df['mean_waiting_time'].mean():.2f} "
@@ -262,7 +269,13 @@ def print_final_summary(results_df, algo_name: str):
         f"Queue Length: {results_df['mean_queue_length'].mean():.2f} "
         f"± {queue_std:.2f} vehicles per incoming lane"
     )
-    print(
-        f"Mean Throughput: {results_df['mean_throughput'].mean():.2f} "
-        "arrived vehicles per episode"
-    )
+    if pd.notna(throughput_std):
+        print(
+            f"Mean Throughput: {results_df['mean_throughput'].mean():.2f} "
+            f"± {throughput_std:.2f} arrived vehicles per episode"
+        )
+    else:
+        print(
+            f"Mean Throughput: {results_df['mean_throughput'].mean():.2f} "
+            "arrived vehicles per episode"
+        )

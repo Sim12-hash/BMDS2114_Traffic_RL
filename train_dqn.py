@@ -40,16 +40,19 @@ def train_and_evaluate():
 
         # Part A baseline: use the unmodified Stable-Baselines3 2.9.2
         # DQN defaults. Only seed is supplied for reproducibility.
-        model = DQN(
-            policy="MlpPolicy",
-            env=train_env,
-            seed=seed,
-            verbose=0
-        )
+        try:
+            model = DQN(
+                policy="MlpPolicy",
+                env=train_env,
+                seed=seed,
+                verbose=0
+            )
 
-        model.learn(total_timesteps=TOTAL_TIMESTEPS)
-        model.save(os.path.join(results_dir, f"trained_model_seed_{seed}"))
-        train_env.close()
+            model.learn(total_timesteps=TOTAL_TIMESTEPS)
+            model.save(os.path.join(results_dir, f"trained_model_seed_{seed}"))
+        finally:
+            # Always close SUMO TraCI subprocess cleanly even if interrupted
+            train_env.close()
 
         # Deterministic policy (no random exploration) for evaluation
         def dqn_predict(raw_obs):

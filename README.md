@@ -26,10 +26,17 @@ BMDS2114_Traffic_RL/
 ├── train_dqn.py
 ├── train_a2c.py
 ├── train_ppo.py
+├── tune_ppo_part_b.py
+├── evaluate_independent_seeds.py
+├── generate_report_figures.py
+├── app.py
+├── requirements-dashboard.txt
 ├── configs/
 │   └── experiment_config.md
 ├── docs/
 │   ├── README.md
+│   ├── PROJECT_OVERVIEW.md
+│   ├── STREAMLIT_DASHBOARD.md
 │   ├── ALGORITHM_RESULT_TEMPLATE.md
 │   ├── RESULTS_CHECKLIST.md
 │   └── figures/
@@ -38,7 +45,8 @@ BMDS2114_Traffic_RL/
     ├── Q_Learning/
     ├── DQN/
     ├── A2C/
-    └── PPO/
+    ├── PPO/
+    └── PPO_PartB/
 ```
 
 The repository also contains the SUMO network and route files under `nets/`. Existing root-level files in `results/` are earlier SUMO trace outputs; keep them as historical files and do not mix them with the standardized episode and summary CSVs in the algorithm folders.
